@@ -10,8 +10,6 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Google Identity Services client library -->
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <!-- Stylesheet -->
     <link rel="stylesheet" href="styles.css">
 </head>
@@ -20,24 +18,24 @@
     <!-- Header / Navigation -->
     <header class="main-header">
         <div class="header-container">
-            <a href="#" class="logo-link" id="logo-link">
+            <a href="#inicio" class="logo-link" id="logo-link">
                 <img src="SVG/logo.svg" alt="Palo Seco Logo" class="logo-img">
                 <span class="logo-text">Palo Seco</span>
             </a>
-            
-            <button class="nav-toggle" aria-label="Abrir menú" id="nav-toggle">
+
+            <button type="button" class="nav-toggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="nav-menu" id="nav-toggle">
                 <span class="hamburger"></span>
             </button>
 
-            <nav class="nav-menu" id="nav-menu">
+            <nav class="nav-menu" id="nav-menu" aria-label="Principal">
                 <ul>
                     <li><a href="#inicio" class="nav-link active">Inicio</a></li>
                     <li><a href="#servicios" class="nav-link">Servicios</a></li>
                     <li><a href="#calendario" class="nav-link">Calendario</a></li>
                     <li><a href="#galeria" class="nav-link">Catálogo</a></li>
                     <li>
-                        <button id="admin-nav-btn" class="nav-link admin-trigger-btn" aria-label="Administración">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="gear-icon" style="width: 20px; height: 20px; vertical-align: middle;">
+                        <button type="button" id="admin-nav-btn" class="admin-trigger-btn" aria-label="Administración">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="gear-icon" style="width: 20px; height: 20px; vertical-align: middle;">
                                 <circle cx="12" cy="12" r="3"></circle>
                                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
                             </svg>
@@ -49,125 +47,131 @@
         </div>
     </header>
 
-    <!-- Hero Section -->
-    <section id="inicio" class="hero-section">
-        <div id="hero-carousel" class="hero-carousel"></div>
-        <div class="hero-bg-overlay"></div>
-        <div class="hero-container">
-            <div class="hero-content">
-                <span class="hero-subtitle">Creatividad · Arte · Diseño</span>
-                <h1 class="hero-title" id="editable-hero-title">Artesanías y educación artística elevadas a su mayor expresión</h1>
-                <p class="hero-description" id="editable-hero-desc">
-                    Combinamos el rescate de piezas en madera con la educación artística y la creación de obras únicas que resaltan la identidad local.
-                </p>
-                <div class="hero-buttons">
-                    <a href="#servicios" class="btn btn-primary">Ver Servicios</a>
-                    <a href="#calendario" class="btn btn-secondary">Próximos Talleres</a>
-                </div>
-            </div>
-            <div class="hero-featured-card">
-                <div class="card-glass">
-                    <span class="badge">Exclusivo</span>
-                    <h3>Bendición de Puertas</h3>
-                    <p>Obra de arte original con certificado de derecho de autor y marca registrada.</p>
-                    <a href="#galeria" class="card-link">Ver en Catálogo →</a>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Services Section -->
-    <section id="servicios" class="services-section">
-        <div class="container">
-            <div class="section-header">
-                <span class="section-tag">Nuestras Propuestas</span>
-                <h2 class="section-title">Servicios y Especialidades</h2>
-                <p class="section-subtitle">Descubre el abanico de experiencias artísticas y servicios profesionales que ofrecemos en Palo Seco.</p>
-            </div>
-            
-            <div class="services-grid" id="services-container">
-                <!-- Service cards will load here (dynamic to allow edit) -->
-            </div>
-        </div>
-    </section>
-
-    <!-- Calendar Section -->
-    <section id="calendario" class="calendar-section">
-        <div class="container">
-            <div class="calendar-layout">
-                <div class="calendar-info">
-                    <span class="section-tag">Participa</span>
-                    <h2 class="section-title">Calendario de Actividades</h2>
-                    <p class="section-subtitle">Únete a nuestros talleres interactivos y eventos especiales. Reserva tu cupo seleccionando una fecha marcada.</p>
-                    
-                    <!-- Selected Event Details Box -->
-                    <div class="event-details-card" id="event-details-box">
-                        <div class="event-details-placeholder">
-                            <p>Selecciona un día del calendario con evento (marcado con un punto) para ver la información de la actividad.</p>
-                        </div>
-                        <div class="event-details-content hidden" id="event-details-content">
-                            <span class="event-tag" id="event-detail-tag">Taller</span>
-                            <h3 id="event-detail-title">Nombre de la Actividad</h3>
-                            <p class="event-time"><strong id="event-detail-time">10:00 AM - 1:00 PM</strong></p>
-                            <p id="event-detail-desc">Descripción del taller.</p>
-                            <a href="#contacto" id="event-detail-whatsapp-btn" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Inscribirse</a>
-                        </div>
+    <main>
+        <!-- Hero Section -->
+        <section id="inicio" class="hero-section">
+            <div id="hero-carousel" class="hero-carousel"></div>
+            <div class="hero-bg-overlay"></div>
+            <div class="hero-container">
+                <div class="hero-content">
+                    <span class="hero-subtitle">Creatividad · Arte · Diseño</span>
+                    <h1 class="hero-title" id="editable-hero-title">Artesanías y educación artística elevadas a su mayor expresión</h1>
+                    <p class="hero-description" id="editable-hero-desc">
+                        Combinamos el rescate de piezas en madera con la educación artística y la creación de obras únicas que resaltan la identidad local.
+                    </p>
+                    <div class="hero-buttons">
+                        <a href="#servicios" class="btn btn-primary">Ver Servicios</a>
+                        <a href="#calendario" class="btn btn-secondary">Próximos Talleres</a>
                     </div>
                 </div>
-
-                <div class="calendar-widget-container">
-                    <div class="calendar-widget">
-                        <div class="calendar-header">
-                            <button id="prev-month" aria-label="Mes anterior">&lt;</button>
-                            <h3 id="calendar-month-year">Agosto 2026</h3>
-                            <button id="next-month" aria-label="Siguiente mes">&gt;</button>
-                        </div>
-                        <div class="calendar-weekdays">
-                            <div>Do</div>
-                            <div>Lu</div>
-                            <div>Ma</div>
-                            <div>Mi</div>
-                            <div>Ju</div>
-                            <div>Vi</div>
-                            <div>Sá</div>
-                        </div>
-                        <div class="calendar-days" id="calendar-days">
-                            <!-- JS will populate days here -->
-                        </div>
+                <div class="hero-featured-card">
+                    <div class="card-glass">
+                        <span class="badge">Exclusivo</span>
+                        <h3>Bendición de Puertas</h3>
+                        <p>Obra de arte original con certificado de derecho de autor y marca registrada.</p>
+                        <a href="#galeria" class="card-link">Ver en Catálogo →</a>
                     </div>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <!-- Gallery / Catalog Section -->
-    <section id="galeria" class="gallery-section">
-        <div class="container">
-            <div class="section-header">
-                <span class="section-tag">Galería de Obras</span>
-                <h2 class="section-title">Nuestro Catálogo de Manualidades</h2>
-                <p class="section-subtitle">Una muestra visual de nuestros proyectos, piezas restauradas, bendiciones de puertas y talleres.</p>
-                
-                <!-- Category Filter Buttons -->
-                <div class="gallery-filters">
-                    <button class="filter-btn active" data-filter="all">Todo</button>
-                    <button class="filter-btn" data-filter="madera">Madera / Restauración</button>
-                    <button class="filter-btn" data-filter="resina">Taller y Resina</button>
-                    <button class="filter-btn" data-filter="sacro">Arte Sacro</button>
+        <!-- Services Section -->
+        <section id="servicios" class="services-section">
+            <div class="container">
+                <div class="section-header">
+                    <span class="section-tag">Nuestras Propuestas</span>
+                    <h2 class="section-title">Servicios y Especialidades</h2>
+                    <p class="section-subtitle">Descubre el abanico de experiencias artísticas y servicios profesionales que ofrecemos en Palo Seco.</p>
+                </div>
+
+                <div class="services-grid" id="services-container">
+                    <!-- Service cards load here -->
                 </div>
             </div>
+        </section>
 
-            <div class="gallery-grid" id="gallery-grid">
-                <!-- Dynamic or default images load here -->
+        <!-- Calendar Section -->
+        <section id="calendario" class="calendar-section">
+            <div class="container">
+                <div class="calendar-layout">
+                    <div class="calendar-info">
+                        <span class="section-tag">Participa</span>
+                        <h2 class="section-title">Calendario de Actividades</h2>
+                        <p class="section-subtitle">Únete a nuestros talleres interactivos y eventos especiales. Reserva tu cupo seleccionando una fecha marcada.</p>
+
+                        <!-- Selected Event Details Box -->
+                        <div class="event-details-card" id="event-details-box" aria-live="polite">
+                            <div class="event-details-placeholder" id="event-details-placeholder">
+                                <p>Selecciona un día del calendario con evento (marcado con un punto) para ver la información de la actividad.</p>
+                            </div>
+                            <div class="event-details-content hidden" id="event-details-content">
+                                <p class="event-selected-date" id="event-detail-date"></p>
+                                <div class="event-day-list" id="event-day-list"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="calendar-widget-container">
+                        <div class="calendar-widget">
+                            <div class="calendar-header">
+                                <button type="button" id="prev-month" aria-label="Mes anterior">&lt;</button>
+                                <div class="calendar-header-center">
+                                    <h3 id="calendar-month-year">Calendario</h3>
+                                    <button type="button" id="calendar-today-btn" class="calendar-today-btn">Hoy</button>
+                                </div>
+                                <button type="button" id="next-month" aria-label="Siguiente mes">&gt;</button>
+                            </div>
+                            <div class="calendar-weekdays" aria-hidden="true">
+                                <div>Do</div>
+                                <div>Lu</div>
+                                <div>Ma</div>
+                                <div>Mi</div>
+                                <div>Ju</div>
+                                <div>Vi</div>
+                                <div>Sá</div>
+                            </div>
+                            <div class="calendar-days" id="calendar-days">
+                                <!-- JS populates accessible day buttons here -->
+                            </div>
+                            <div class="calendar-upcoming-bar hidden" id="calendar-upcoming-bar">
+                                <span id="calendar-upcoming-text"></span>
+                                <button type="button" id="calendar-jump-upcoming" class="calendar-jump-btn">Ver fecha</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
-        </div>
-    </section>
+        </section>
+
+        <!-- Gallery / Catalog Section -->
+        <section id="galeria" class="gallery-section">
+            <div class="container">
+                <div class="section-header">
+                    <span class="section-tag">Galería de Obras</span>
+                    <h2 class="section-title">Nuestro Catálogo de Manualidades</h2>
+                    <p class="section-subtitle">Una muestra visual de nuestros proyectos, piezas restauradas, bendiciones de puertas y talleres.</p>
+
+                    <!-- Category Filter Buttons -->
+                    <div class="gallery-filters">
+                        <button type="button" class="filter-btn active" data-filter="all">Todo</button>
+                        <button type="button" class="filter-btn" data-filter="madera">Madera / Restauración</button>
+                        <button type="button" class="filter-btn" data-filter="resina">Taller y Resina</button>
+                        <button type="button" class="filter-btn" data-filter="sacro">Arte Sacro</button>
+                    </div>
+                </div>
+
+                <div class="gallery-grid" id="gallery-grid">
+                    <!-- Dynamic images load here -->
+                </div>
+            </div>
+        </section>
+    </main>
 
     <!-- Footer / Contact Section -->
     <footer id="contacto" class="main-footer">
         <div class="container footer-top">
             <div class="footer-brand">
-                <a href="#" class="footer-logo">
+                <a href="#inicio" class="footer-logo">
                     <img src="SVG/logo.svg" alt="Palo Seco Logo" class="logo-img-footer">
                     <span>Palo Seco</span>
                 </a>
@@ -175,7 +179,7 @@
                     Llevamos la artesanía, el diseño y la educación artística a un nivel premium, rescatando la identidad local y redefiniendo el arte manual.
                 </p>
             </div>
-            
+
             <div class="footer-links">
                 <h4>Navegación</h4>
                 <ul>
@@ -197,121 +201,109 @@
                 <h4>Conéctate</h4>
                 <p>Síguenos en nuestras redes o chatea con nosotros para cotizaciones y cupos de talleres.</p>
                 <div class="social-icons">
-                    <!-- WhatsApp (Original Brand Color Green: #25D366) -->
+                    <!-- WhatsApp -->
                     <a href="https://wa.me/18295550199" target="_blank" rel="noopener noreferrer" class="social-icon whatsapp-btn" aria-label="WhatsApp">
-                        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                             <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.73-1.464L0 24zm6.59-4.846c1.6.95 3.197 1.451 4.757 1.453 5.356 0 9.713-4.359 9.716-9.721.002-2.597-1.005-5.038-2.839-6.871-1.833-1.833-4.272-2.84-6.873-2.842-5.36 0-9.72 4.36-9.723 9.724-.001 1.705.474 3.371 1.375 4.805l-.972 3.548 3.65-.957zm11.524-7.093c-.313-.156-1.854-.915-2.141-1.019-.287-.104-.497-.156-.707.156-.21.312-.811 1.019-.993 1.228-.182.208-.364.234-.677.078-.312-.156-1.32-.486-2.515-1.55-.93-.829-1.558-1.854-1.74-2.165-.182-.313-.02-.482.137-.638.141-.14.313-.365.47-.547.156-.182.21-.312.313-.52.104-.208.052-.39-.026-.547-.079-.156-.707-1.702-.97-2.33-.256-.612-.516-.529-.708-.539-.183-.01-.392-.01-.601-.01-.208 0-.547.078-.833.39-.286.313-1.096 1.071-1.096 2.613 0 1.541 1.121 3.029 1.277 3.238.156.208 2.207 3.37 5.348 4.729.747.322 1.33.515 1.786.66.752.239 1.437.205 1.977.125.602-.09 1.854-.758 2.115-1.456.26-.698.26-1.298.182-1.424-.078-.126-.287-.208-.6-.364z"/>
                         </svg>
                     </a>
-                    
-                    <!-- Instagram (Original Gradient background style) -->
+
+                    <!-- Instagram -->
                     <a href="https://instagram.com/palosecord" target="_blank" rel="noopener noreferrer" class="social-icon instagram-btn" aria-label="Instagram">
-                        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                             <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.051.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/>
                         </svg>
                     </a>
-                    
-                    <!-- Facebook (Original Brand Color Blue: #1877F2) -->
+
+                    <!-- Facebook -->
                     <a href="https://facebook.com/palosecord" target="_blank" rel="noopener noreferrer" class="social-icon facebook-btn" aria-label="Facebook">
-                        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                             <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
                         </svg>
                     </a>
                 </div>
             </div>
         </div>
-        
+
         <div class="footer-bottom">
             <div class="container footer-bottom-content">
                 <p>&copy; 2026 Palo Seco. Todos los derechos reservados. Diseñado con pasión.</p>
                 <div class="footer-bottom-links">
-                    <a href="#">Privacidad</a>
-                    <a href="#">Términos</a>
+                    <a href="#contacto">Privacidad</a>
+                    <a href="#contacto">Términos</a>
                 </div>
             </div>
         </div>
     </footer>
 
-    <!-- Google Sign-In & Authentication Modal -->
-    <div id="auth-modal" class="modal-overlay hidden">
+    <!-- Authentication Native Dialog -->
+    <dialog id="auth-modal" class="native-dialog auth-dialog" aria-labelledby="auth-dialog-title">
         <div class="modal-box auth-box">
-            <button class="modal-close" id="auth-close-btn">&times;</button>
+            <button type="button" class="modal-close" id="auth-close-btn" aria-label="Cerrar ventana de acceso">&times;</button>
             <div class="auth-header">
-                <img src="SVG/logo.svg" alt="Logo" class="auth-logo">
-                <h3>Acceso Administrativo</h3>
-                <p>Ingrese sus credenciales de seguridad para acceder al panel.</p>
+                <img src="SVG/logo.svg" alt="Palo Seco Logo" class="auth-logo">
+                <h2 id="auth-dialog-title">Acceso Administrativo</h2>
+                <p>Ingrese sus credenciales para gestionar los talleres y el contenido del sitio.</p>
             </div>
 
-            <!-- Login Form -->
-            <div class="simulated-login-form">
+            <form id="admin-login-form" class="simulated-login-form">
                 <div class="form-group">
                     <label for="sim-email">Correo Electrónico:</label>
-                    <input type="email" id="sim-email" placeholder="ej. administrador@gmail.com" required>
+                    <input type="email" id="sim-email" autocomplete="email" placeholder="ej. administrador@gmail.com" required>
                 </div>
                 <div class="form-group">
                     <label for="sim-code">Código de Acceso:</label>
-                    <input type="password" id="sim-code" placeholder="••••••••" required>
+                    <input type="password" id="sim-code" autocomplete="current-password" placeholder="••••••••" required>
                 </div>
-                <button id="sim-login-submit" class="btn btn-primary w-100">Iniciar Sesión</button>
-                <div id="auth-error-msg" class="auth-error hidden"></div>
-            </div>
+                <button type="submit" id="sim-login-submit" class="btn btn-primary w-100">Iniciar Sesión</button>
+                <div id="auth-error-msg" class="auth-error hidden" role="alert"></div>
+            </form>
         </div>
-    </div>
+    </dialog>
 
-    <!-- Administrative Panel Dashboard Modal -->
-    <div id="admin-panel-modal" class="modal-overlay hidden">
+    <!-- Administrative Panel Native Dialog -->
+    <dialog id="admin-panel-modal" class="native-dialog admin-dialog" aria-labelledby="admin-dashboard-title">
         <div class="modal-box admin-dashboard-box">
             <div class="admin-panel-header">
                 <div class="admin-user-info">
-                    <span class="admin-avatar">A</span>
+                    <span class="admin-avatar" aria-hidden="true">A</span>
                     <div>
-                        <h4>Administrador Palo Seco</h4>
-                        <p id="admin-logged-email">mgregoriomartinez@gmail.com</p>
+                        <h2 id="admin-dashboard-title">Administrador Palo Seco</h2>
+                        <p id="admin-logged-email">Administrador</p>
                     </div>
                 </div>
                 <div class="admin-header-actions">
-                    <button id="admin-logout-btn" class="btn btn-secondary btn-sm">Cerrar Sesión</button>
-                    <button class="modal-close-dashboard" id="admin-close-btn">&times;</button>
+                    <span id="admin-sync-badge" class="sync-badge sync-badge--saved">Publicado</span>
+                    <button type="button" id="quick-discard-btn" class="btn-delete hidden">Descartar borrador</button>
+                    <button type="button" id="quick-publish-btn" class="btn btn-primary btn-sm">Publicar en GitHub</button>
+                    <button type="button" id="admin-logout-btn" class="btn btn-secondary btn-sm">Cerrar Sesión</button>
+                    <button type="button" class="modal-close-dashboard" id="admin-close-btn" aria-label="Cerrar panel administrativo">&times;</button>
                 </div>
             </div>
 
             <div class="admin-panel-body">
                 <!-- Sidebar Tabs -->
-                <div class="admin-tabs">
-                    <button class="tab-btn active" data-tab="tab-textos">Información</button>
-                    <button class="tab-btn" data-tab="tab-calendario">Calendario</button>
-                    <button class="tab-btn" data-tab="tab-galeria">Galería / Catálogo</button>
-                    <button class="tab-btn" data-tab="tab-carrusel">Carrusel Hero</button>
-                    <button class="tab-btn" data-tab="tab-admins">Administradores</button>
+                <div class="admin-tabs" role="tablist" aria-label="Secciones de administración">
+                    <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="tab-calendario">Calendario</button>
+                    <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tab-textos">Información</button>
+                    <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tab-galeria">Galería / Catálogo</button>
+                    <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tab-carrusel">Carrusel Hero</button>
+                    <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tab-publicar">Publicar (GitHub)</button>
+                    <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tab-admins">Administradores</button>
                 </div>
 
                 <!-- Tab Contents -->
                 <div class="admin-tab-content">
-                    
-                    <!-- Tab 1: Edit copy info -->
-                    <div id="tab-textos" class="tab-pane active">
-                        <h3>Editar Información General</h3>
-                        <p class="tab-description">Actualiza los textos principales de la página web al instante.</p>
-                        
-                        <div class="form-group">
-                            <label for="edit-hero-title">Título Principal (Hero):</label>
-                            <input type="text" id="edit-hero-title">
-                        </div>
-                        <div class="form-group">
-                            <label for="edit-hero-desc">Descripción (Hero):</label>
-                            <textarea id="edit-hero-desc" rows="4"></textarea>
-                        </div>
-                        <button id="save-info-btn" class="btn btn-primary">Guardar Cambios</button>
-                    </div>
 
-                    <!-- Tab 2: Manage Calendar events -->
-                    <div id="tab-calendario" class="tab-pane">
+                    <!-- Tab 1: Manage Calendar events -->
+                    <div id="tab-calendario" class="tab-pane active" role="tabpanel">
                         <h3>Gestionar Actividades del Calendario</h3>
-                        <p class="tab-description">Agrega nuevas fechas de talleres y eventos, o elimina las existentes.</p>
-                        
+                        <p class="tab-description">Agrega múltiples talleres o eventos por día, edítalos o elimínalos. Recuerda pulsar <strong>Publicar en GitHub</strong> para que todos los visitantes vean los cambios.</p>
+
                         <div class="admin-split-layout">
-                            <div class="admin-form-side">
-                                <h4>Agregar Nueva Actividad</h4>
+                            <form id="event-form" class="admin-form-side">
+                                <h4 id="event-form-heading">Agregar Nueva Actividad</h4>
+                                <input type="hidden" id="editing-event-id" value="">
                                 <div class="form-group">
                                     <label for="new-event-date">Fecha:</label>
                                     <input type="date" id="new-event-date" required>
@@ -332,29 +324,65 @@
                                     <label for="new-event-desc">Descripción:</label>
                                     <textarea id="new-event-desc" rows="3" placeholder="Detalles de la actividad..." required></textarea>
                                 </div>
-                                <button id="add-event-btn" class="btn btn-primary w-100">Agregar Evento</button>
-                            </div>
-                            
+                                <div class="admin-form-actions">
+                                    <button type="submit" id="add-event-btn" class="btn btn-primary w-100">Agregar Evento</button>
+                                    <button type="button" id="cancel-edit-event-btn" class="btn btn-secondary w-100 hidden">Cancelar Edición</button>
+                                </div>
+                                <div id="event-form-feedback" class="status-banner hidden" aria-live="polite"></div>
+                            </form>
+
                             <div class="admin-list-side">
-                                <h4>Actividades Registradas</h4>
+                                <h4>Actividades Registradas (ordenadas por fecha)</h4>
                                 <div class="admin-list-container" id="admin-events-list">
-                                    <!-- Dynamic list of events with Delete button -->
+                                    <!-- Dynamic list of events with Edit & Delete buttons -->
                                 </div>
                             </div>
                         </div>
                     </div>
 
+                    <!-- Tab 2: Edit copy info -->
+                    <div id="tab-textos" class="tab-pane" role="tabpanel">
+                        <h3>Editar Información General</h3>
+                        <p class="tab-description">Actualiza los textos principales y el número de WhatsApp para inscripciones.</p>
+
+                        <form id="info-form">
+                            <div class="form-group">
+                                <label for="edit-hero-title">Título Principal (Hero):</label>
+                                <input type="text" id="edit-hero-title" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-hero-desc">Descripción (Hero):</label>
+                                <textarea id="edit-hero-desc" rows="4" required></textarea>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-whatsapp-number">WhatsApp para Inscripciones (solo números con código de país):</label>
+                                <input type="tel" id="edit-whatsapp-number" placeholder="Ej. 18295550199" pattern="[0-9]{10,15}">
+                            </div>
+                            <button type="submit" id="save-info-btn" class="btn btn-primary">Guardar Cambios</button>
+                            <div id="info-form-feedback" class="status-banner hidden" aria-live="polite"></div>
+                        </form>
+                    </div>
+
                     <!-- Tab 3: Manage Gallery/Catalog -->
-                    <div id="tab-galeria" class="tab-pane">
+                    <div id="tab-galeria" class="tab-pane" role="tabpanel">
                         <h3>Gestionar Galería de Proyectos</h3>
-                        <p class="tab-description">Añade imágenes al catálogo mediante URL de imagen o elimina las que ya no desees mostrar.</p>
-                        
+                        <p class="tab-description">Sube fotos directamente desde tu celular o PC (exclusivo del administrador con token de GitHub) o enlaza una imagen existente.</p>
+
                         <div class="admin-split-layout">
-                            <div class="admin-form-side">
+                            <form id="gallery-form" class="admin-form-side">
                                 <h4>Agregar Imagen al Catálogo</h4>
                                 <div class="form-group">
-                                    <label for="new-img-url">Enlace/URL de la Imagen:</label>
-                                    <input type="url" id="new-img-url" placeholder="https://ejemplo.com/foto.jpg" required>
+                                    <label for="new-img-file">Subir Foto desde tu Dispositivo:</label>
+                                    <input type="file" id="new-img-file" accept="image/jpeg,image/png,image/webp,image/gif" class="file-input-control">
+                                    <span class="field-hint">Solo el administrador autorizado puede subir fotos al repositorio. Se optimiza automáticamente.</span>
+                                </div>
+                                <div id="new-img-preview-wrap" class="upload-preview hidden">
+                                    <img id="new-img-preview" alt="Vista previa de la imagen seleccionada">
+                                    <button type="button" id="clear-img-file-btn" class="btn-link-muted">Quitar foto seleccionada</button>
+                                </div>
+                                <div class="form-group">
+                                    <label for="new-img-url">O Enlace/URL o archivo local (opcional si subes foto):</label>
+                                    <input type="text" id="new-img-url" placeholder="https://ejemplo.com/foto.jpg o PHOTO-....jpg">
                                 </div>
                                 <div class="form-group">
                                     <label for="new-img-alt">Texto Alternativo / Título:</label>
@@ -372,51 +400,132 @@
                                         <option value="sacro">Arte Sacro</option>
                                     </select>
                                 </div>
-                                <button id="add-img-btn" class="btn btn-primary w-100">Agregar al Catálogo</button>
-                            </div>
-                            
+                                <button type="submit" id="add-img-btn" class="btn btn-primary w-100">Agregar al Catálogo</button>
+                                <div id="gallery-form-feedback" class="status-banner hidden" aria-live="polite"></div>
+                            </form>
+
+                            <div class="admin-list-side">
+                                <h4>Imágenes en el Catálogo</h4>
+                                <div class="admin-list-container" id="admin-images-list">
+                                    <!-- Dynamic list of gallery images -->
+                                </div>
                             </div>
                         </div>
                     </div>
 
                     <!-- Tab 4: Manage Hero Carousel -->
-                    <div id="tab-carrusel" class="tab-pane">
+                    <div id="tab-carrusel" class="tab-pane" role="tabpanel">
                         <h3>Gestionar Carrusel del Fondo (Hero)</h3>
-                        <p class="tab-description">Añade imágenes al carrusel de fondo usando su URL/Enlace o elimina las que ya no desees mostrar.</p>
-                        
+                        <p class="tab-description">Sube fotos directamente desde tu dispositivo (requiere acceso de administrador en GitHub) o usa una URL/archivo existente.</p>
+
                         <div class="admin-split-layout">
-                            <div class="admin-form-side">
+                            <form id="carousel-form" class="admin-form-side">
                                 <h4>Agregar Imagen al Carrusel</h4>
                                 <div class="form-group">
-                                    <label for="new-carousel-url">Enlace/URL de la Imagen:</label>
-                                    <input type="url" id="new-carousel-url" placeholder="https://ejemplo.com/foto.jpg" required>
+                                    <label for="new-carousel-file">Subir Foto desde tu Dispositivo:</label>
+                                    <input type="file" id="new-carousel-file" accept="image/jpeg,image/png,image/webp,image/gif" class="file-input-control">
+                                    <span class="field-hint">Recomendado: foto horizontal. Se optimiza automáticamente antes de subirla.</span>
                                 </div>
-                                <button id="add-carousel-btn" class="btn btn-primary w-100">Agregar al Carrusel</button>
-                            </div>
-                            
+                                <div id="new-carousel-preview-wrap" class="upload-preview hidden">
+                                    <img id="new-carousel-preview" alt="Vista previa para el carrusel">
+                                    <button type="button" id="clear-carousel-file-btn" class="btn-link-muted">Quitar foto seleccionada</button>
+                                </div>
+                                <div class="form-group">
+                                    <label for="new-carousel-url">O Enlace/URL o archivo local (opcional si subes foto):</label>
+                                    <input type="text" id="new-carousel-url" placeholder="https://ejemplo.com/foto.jpg o PHOTO-....jpg">
+                                </div>
+                                <button type="submit" id="add-carousel-btn" class="btn btn-primary w-100">Agregar al Carrusel</button>
+                                <div id="carousel-form-feedback" class="status-banner hidden" aria-live="polite"></div>
+                            </form>
+
+                            <div class="admin-list-side">
+                                <h4>Imágenes en el Carrusel</h4>
+                                <div class="admin-list-container" id="admin-carousel-list">
+                                    <!-- Dynamic list of carousel images -->
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Tab 5: Manage Administrators -->
-                    <div id="tab-admins" class="tab-pane">
-                        <h3>Gestionar Administradores</h3>
-                        <p class="tab-description">Agrega o elimina cuentas autorizadas con sus respectivos códigos de acceso.</p>
-                        
+                    <!-- Tab 5: Publish to GitHub (shared data.json for ALL users) -->
+                    <div id="tab-publicar" class="tab-pane" role="tabpanel">
+                        <h3>Publicar Cambios para Todos los Usuarios (GitHub)</h3>
+                        <p class="tab-description">Tu repositorio ya está preconfigurado. Solo necesitas tu Token de GitHub para publicar cambios y que todos los visitantes los vean.</p>
+
                         <div class="admin-split-layout">
-                            <div class="admin-form-side">
+                            <form id="github-publish-form" class="admin-form-side">
+                                <h4>Publicación en GitHub</h4>
+                                <div class="repo-summary-box">
+                                    <span>Repositorio conectado:</span>
+                                    <strong id="gh-repo-summary">gmdei/paloseco (main)</strong>
+                                </div>
+                                <div class="form-group">
+                                    <label for="gh-token">GitHub Personal Access Token (solo del administrador):</label>
+                                    <input type="password" id="gh-token" autocomplete="off" placeholder="github_pat_... o ghp_...">
+                                    <label class="checkbox-inline">
+                                        <input type="checkbox" id="gh-remember-token">
+                                        <span>Recordar token en este dispositivo (desmarcar en equipos compartidos)</span>
+                                    </label>
+                                </div>
+                                <div class="admin-form-actions">
+                                    <button type="submit" id="publish-github-btn" class="btn btn-primary w-100">Publicar Cambios Ahora</button>
+                                    <button type="button" id="reload-live-data-btn" class="btn btn-secondary w-100">Descartar Borrador Local</button>
+                                    <button type="button" id="download-data-btn" class="btn-link-muted">Descargar data.json (subida manual)</button>
+                                </div>
+                                <div id="github-publish-status" class="status-banner hidden" aria-live="polite"></div>
+
+                                <details class="advanced-repo-details">
+                                    <summary>Cambiar repositorio de GitHub (avanzado)</summary>
+                                    <div class="advanced-repo-fields">
+                                        <div class="form-group">
+                                            <label for="gh-owner">Usuario / Organización de GitHub:</label>
+                                            <input type="text" id="gh-owner" value="gmdei" required>
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="gh-repo">Nombre del Repositorio:</label>
+                                            <input type="text" id="gh-repo" value="paloseco" required>
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="gh-branch">Rama (Branch):</label>
+                                            <input type="text" id="gh-branch" value="main" required>
+                                        </div>
+                                    </div>
+                                </details>
+                            </form>
+
+                            <div class="admin-list-side">
+                                <h4>Cómo obtener tu Token (una sola vez)</h4>
+                                <ol class="publish-guide-list">
+                                    <li>Entra a <strong>GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens</strong>.</li>
+                                    <li>Crea un token con acceso únicamente al repositorio <code>gmdei/paloseco</code>.</li>
+                                    <li>En <strong>Repository permissions</strong>, activa <strong>Contents: Read and write</strong> y genera el token.</li>
+                                    <li>Pégalo aquí y pulsa <strong>Publicar Cambios Ahora</strong>. En ~1 minuto GitHub Pages mostrará el calendario actualizado a todos los visitantes.</li>
+                                </ol>
+                                <button type="button" id="clear-gh-token-btn" class="btn-delete" style="margin-top: 16px;">Borrar Token Guardado en este Navegador</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 6: Manage Administrators -->
+                    <div id="tab-admins" class="tab-pane" role="tabpanel">
+                        <h3>Gestionar Administradores</h3>
+                        <p class="tab-description">Agrega o elimina cuentas autorizadas en este dispositivo.</p>
+
+                        <div class="admin-split-layout">
+                            <form id="admin-user-form" class="admin-form-side">
                                 <h4>Agregar Administrador</h4>
                                 <div class="form-group">
                                     <label for="new-admin-email">Correo Electrónico:</label>
-                                    <input type="email" id="new-admin-email" placeholder="ej. nuevo@gmail.com" required>
+                                    <input type="email" id="new-admin-email" autocomplete="email" placeholder="ej. nuevo@gmail.com" required>
                                 </div>
                                 <div class="form-group">
                                     <label for="new-admin-code">Código de Acceso:</label>
-                                    <input type="password" id="new-admin-code" placeholder="Código de seguridad" required>
+                                    <input type="password" id="new-admin-code" autocomplete="new-password" placeholder="Código de seguridad" required>
                                 </div>
-                                <button id="add-admin-btn" class="btn btn-primary w-100">Agregar Administrador</button>
-                            </div>
-                            
+                                <button type="submit" id="add-admin-btn" class="btn btn-primary w-100">Agregar Administrador</button>
+                                <div id="admin-user-feedback" class="status-banner hidden" aria-live="polite"></div>
+                            </form>
+
                             <div class="admin-list-side">
                                 <h4>Administradores Activos</h4>
                                 <div class="admin-list-container" id="admin-list-container">
@@ -425,10 +534,11 @@
                             </div>
                         </div>
                     </div>
+
                 </div>
             </div>
         </div>
-    </div>
+    </dialog>
 
     <!-- Script -->
     <script src="script.js"></script>
