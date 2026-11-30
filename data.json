@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updatedAt": "2026-11-30T18:49:37.315Z",
+  "updatedAt": "2026-11-30T20:00:01.524Z",
   "siteInfo": {
     "heroTitle": "Artesanías y educación artística elevadas a su mayor expresión",
     "heroDesc": "Combinamos el rescate de piezas en madera con la educación artística y la creación de obras únicas que resaltan la identidad local."
@@ -49,52 +49,11 @@
   ],
   "galleryImages": [
     {
-      "src": "PHOTO-2026-07-07-13-41-25.jpg",
-      "alt": "Restauración de madera Palo Seco",
-      "desc": "Rescate de piezas y muebles antiguos",
-      "category": "madera"
-    },
-    {
-      "src": "PHOTO-2026-07-07-13-41-26.jpg",
-      "alt": "Pieza de madera rústica Palo Seco",
-      "desc": "Trabajos detallados y texturas",
-      "category": "madera"
-    },
-    {
-      "src": "PHOTO-2026-07-07-13-41-27.jpg",
-      "alt": "Proceso de lijado y acabado",
-      "desc": "Técnicas de barnizado y protección",
-      "category": "madera"
-    },
-    {
-      "src": "PHOTO-2026-07-07-13-41-28.jpg",
-      "alt": "Taller de arte en resina",
-      "desc": "Combinación de color y transparencia",
-      "category": "resina"
-    },
-    {
-      "src": "PHOTO-2026-07-07-13-41-29.jpg",
-      "alt": "Clase de resina y pintura",
-      "desc": "Alumnos creando piezas personalizadas",
-      "category": "resina"
-    },
-    {
-      "src": "PHOTO-2026-07-07-13-41-30.jpg",
-      "alt": "Bendición de puertas de autor",
-      "desc": "Diseño exclusivo y marca registrada",
-      "category": "sacro"
-    },
-    {
-      "src": "PHOTO-2026-07-07-13-41-31.jpg",
-      "alt": "Souvenirs denarios y mini bendiciones",
-      "desc": "Artesanía fina de arte sacro",
-      "category": "sacro"
-    },
-    {
-      "src": "PHOTO-2026-07-07-13-41-27(1).jpg",
-      "alt": "Artesanía y tarjetería fina",
-      "desc": "Detalles decorados con algodón y papel fino",
-      "category": "sacro"
+      "src": "uploads/catalogo-20261130-155959-qnwn.webp",
+      "alt": "cartera",
+      "desc": "cartera linda",
+      "category": "sacro",
+      "price": "3500"
     }
   ]
 }
