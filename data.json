@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-01T12:41:23.335Z",
+  "updatedAt": "2026-12-01T12:43:01.498Z",
   "siteInfo": {
     "heroTitle": "Artesanías y educación artística elevadas a su mayor expresión",
     "heroDesc": "Combinamos el rescate de piezas en madera con la educación artística y la creación de obras únicas que resaltan la identidad local."
@@ -90,6 +90,20 @@
     {
       "src": "uploads/catalogo-20261201-084120-icfw.webp",
       "alt": "Cartera 4",
+      "desc": "cartera linda",
+      "category": "carteras",
+      "price": "3500"
+    },
+    {
+      "src": "uploads/catalogo-20261201-084151-pvga.webp",
+      "alt": "cartera5",
+      "desc": "cartera linda",
+      "category": "carteras",
+      "price": "3500"
+    },
+    {
+      "src": "uploads/catalogo-20261201-084259-nogn.webp",
+      "alt": "cartera6",
       "desc": "cartera linda",
       "category": "carteras",
       "price": "3500"
