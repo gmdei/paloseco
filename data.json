@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-01T12:43:01.498Z",
+  "updatedAt": "2026-12-01T13:34:49.723Z",
   "siteInfo": {
     "heroTitle": "Artesanías y educación artística elevadas a su mayor expresión",
     "heroDesc": "Combinamos el rescate de piezas en madera con la educación artística y la creación de obras únicas que resaltan la identidad local."
@@ -9,9 +9,9 @@
     "whatsappNumber": "18295550199"
   },
   "carouselImages": [
-    "PHOTO-2026-07-07-13-41-25.jpg",
-    "PHOTO-2026-07-07-13-41-28.jpg",
-    "PHOTO-2026-07-07-13-41-30.jpg"
+    "uploads/carrusel-20261201-092957-hyga.webp",
+    "uploads/carrusel-20261201-093011-1z6p.webp",
+    "uploads/carrusel-20261201-093024-dw4q.webp"
   ],
   "galleryCategories": [
     {
@@ -71,42 +71,91 @@
       "alt": "cartera",
       "desc": "cartera linda",
       "category": "carteras",
-      "price": "3500"
+      "price": "RD$ 3,500.00"
     },
     {
       "src": "uploads/catalogo-20261130-160020-n88g.webp",
       "alt": "cartera",
       "desc": "cartera linda",
       "category": "carteras",
-      "price": "3500"
+      "price": "RD$ 3,500.00"
     },
     {
       "src": "uploads/catalogo-20261130-160422-blw8.webp",
       "alt": "cartera2",
       "desc": "cartera linda",
       "category": "carteras",
-      "price": "3500"
+      "price": "RD$ 3500.00"
     },
     {
       "src": "uploads/catalogo-20261201-084120-icfw.webp",
       "alt": "Cartera 4",
       "desc": "cartera linda",
       "category": "carteras",
-      "price": "3500"
+      "price": "RD$ 3,500.00"
     },
     {
       "src": "uploads/catalogo-20261201-084151-pvga.webp",
       "alt": "cartera5",
       "desc": "cartera linda",
       "category": "carteras",
-      "price": "3500"
+      "price": "RD$ 3,500.00"
     },
     {
       "src": "uploads/catalogo-20261201-084259-nogn.webp",
       "alt": "cartera6",
       "desc": "cartera linda",
       "category": "carteras",
-      "price": "3500"
+      "price": "RD$ 3500.00"
+    },
+    {
+      "src": "uploads/catalogo-20261201-090023-j8qx.webp",
+      "alt": "cartera7",
+      "desc": "cartera linda",
+      "category": "carteras",
+      "price": "RD$ 3,500.00"
+    },
+    {
+      "src": "uploads/catalogo-20261201-090400-g91f.webp",
+      "alt": "Caja de Regalo",
+      "desc": "Caja de regalo con lazo",
+      "category": "madera",
+      "price": ""
+    },
+    {
+      "src": "uploads/catalogo-20261201-090741-1ku6.webp",
+      "alt": "Minibendiciones",
+      "desc": "Precio por DOCENA",
+      "category": "sacro",
+      "price": "RD 6,000.00"
+    },
+    {
+      "src": "uploads/catalogo-20261201-091342-amtu.webp",
+      "alt": "Bendiciones de Puertas",
+      "desc": "Bendiciones de Puertas",
+      "category": "sacro",
+      "price": "RD$ 3,200.00"
+    },
+    {
+      "src": "uploads/catalogo-20261201-092030-dh7n.webp",
+      "alt": "Bendicion",
+      "desc": "Bendicion de Puertas",
+      "category": "sacro",
+      "price": ""
+    },
+    {
+      "src": "uploads/catalogo-20261201-092114-3ckc.webp",
+      "alt": "Bendicion de Puerta",
+      "desc": "Bendicion de Puerta",
+      "category": "sacro",
+      "price": ""
+    },
+    {
+      "src": "uploads/catalogo-20261201-092227-0l00.webp",
+      "alt": "Bendicion de Puerta",
+      "desc": "Bendicion de Puerta",
+      "category": "sacro",
+      "price": ""
     }
   ]
 }
