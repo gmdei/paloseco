@@ -43,6 +43,11 @@ document.addEventListener('DOMContentLoaded', () => {
             'PHOTO-2026-07-07-13-41-28.jpg',
             'PHOTO-2026-07-07-13-41-30.jpg'
         ],
+        galleryCategories: [
+            { id: 'madera', label: 'Madera / Restauración' },
+            { id: 'resina', label: 'Taller y Resina' },
+            { id: 'sacro', label: 'Arte Sacro' }
+        ],
         calendarEvents: [
             {
                 id: 'ev-2026-08-08-1',
@@ -241,9 +246,70 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    function slugifyCategory(label) {
+        const clean = String(label || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '');
+        if (!clean || clean === 'all') return `cat-${Date.now().toString(36)}`;
+        return clean;
+    }
+
+    function normalizeCategories(rawCats, galleryImages) {
+        const result = [];
+        const seen = new Set();
+        const source = Array.isArray(rawCats) && rawCats.length > 0
+            ? rawCats
+            : DEFAULT_SITE_DATA.galleryCategories;
+
+        source.forEach(cat => {
+            if (!cat) return;
+            const label = typeof cat === 'string' ? cat.trim() : String(cat.label || '').trim();
+            if (!label) return;
+            let id = typeof cat === 'object' && typeof cat.id === 'string' && cat.id.trim()
+                ? slugifyCategory(cat.id)
+                : slugifyCategory(label);
+            if (seen.has(id)) return;
+            seen.add(id);
+            result.push({ id, label });
+        });
+
+        if (result.length === 0) {
+            DEFAULT_SITE_DATA.galleryCategories.forEach(c => {
+                result.push({ ...c });
+                seen.add(c.id);
+            });
+        }
+
+        // Preserve any category already referenced by an existing gallery item
+        if (Array.isArray(galleryImages)) {
+            galleryImages.forEach(img => {
+                const catId = typeof img?.category === 'string' ? slugifyCategory(img.category) : '';
+                if (catId && !seen.has(catId)) {
+                    seen.add(catId);
+                    const fallbackLabel = catId.charAt(0).toUpperCase() + catId.slice(1).replace(/-/g, ' ');
+                    result.push({ id: catId, label: fallbackLabel });
+                }
+            });
+        }
+
+        return result;
+    }
+
+    function getCategoryLabel(catId) {
+        const found = siteData.galleryCategories.find(c => c.id === catId);
+        return found ? found.label : catId;
+    }
+
     function normalizeSiteData(raw) {
         const base = cloneData(DEFAULT_SITE_DATA);
         if (!raw || typeof raw !== 'object') return base;
+        const normalizedCategories = normalizeCategories(raw.galleryCategories, raw.galleryImages);
+        const validCatIds = new Set(normalizedCategories.map(c => c.id));
+        const defaultCatId = normalizedCategories[0].id;
+
         return {
             version: 2,
             updatedAt: raw.updatedAt || new Date().toISOString(),
@@ -263,18 +329,23 @@ document.addEventListener('DOMContentLoaded', () => {
             carouselImages: Array.isArray(raw.carouselImages)
                 ? raw.carouselImages.filter(isSafeImageUrl)
                 : base.carouselImages,
+            galleryCategories: normalizedCategories,
             calendarEvents: raw.calendarEvents !== undefined
                 ? sortEventsChronologically(normalizeEvents(raw.calendarEvents))
                 : base.calendarEvents,
             galleryImages: Array.isArray(raw.galleryImages)
                 ? raw.galleryImages
                     .filter(img => img && isSafeImageUrl(img.src))
-                    .map(img => ({
-                        src: img.src.trim(),
-                        alt: String(img.alt || 'Obra Palo Seco').trim(),
-                        desc: String(img.desc || '').trim(),
-                        category: ['madera', 'resina', 'sacro'].includes(img.category) ? img.category : 'madera'
-                    }))
+                    .map(img => {
+                        const normalizedCat = typeof img.category === 'string' ? slugifyCategory(img.category) : defaultCatId;
+                        return {
+                            src: img.src.trim(),
+                            alt: String(img.alt || 'Obra Palo Seco').trim(),
+                            desc: String(img.desc || '').trim(),
+                            category: validCatIds.has(normalizedCat) ? normalizedCat : defaultCatId,
+                            price: typeof img.price === 'string' ? img.price.trim() : ''
+                        };
+                    })
                 : base.galleryImages
         };
     }
@@ -307,6 +378,91 @@ document.addEventListener('DOMContentLoaded', () => {
     const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
     const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB raw input cap
     const uploadedPreviewMap = new Map();
+    const pendingUploads = new Map(); // repoPath -> { base64, mime } queued until "Publicar en GitHub"
+
+    // Lightweight IndexedDB persistence so unpublished draft photos survive page reloads
+    function openPendingUploadsDb() {
+        return new Promise((resolve, reject) => {
+            if (typeof indexedDB === 'undefined') {
+                resolve(null);
+                return;
+            }
+            const req = indexedDB.open('palo_seco_draft_uploads', 1);
+            req.onupgradeneeded = () => {
+                if (!req.result.objectStoreNames.contains('files')) {
+                    req.result.createObjectStore('files', { keyPath: 'repoPath' });
+                }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async function persistPendingUpload(repoPath, base64, mime) {
+        try {
+            const db = await openPendingUploadsDb();
+            if (!db) return;
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction('files', 'readwrite');
+                tx.objectStore('files').put({ repoPath, base64, mime });
+                tx.oncomplete = resolve;
+                tx.onerror = () => reject(tx.error);
+            });
+        } catch { /* fallback to in-memory Map */ }
+    }
+
+    async function loadPersistedPendingUploads() {
+        try {
+            const db = await openPendingUploadsDb();
+            if (!db) return;
+            const records = await new Promise((resolve, reject) => {
+                const tx = db.transaction('files', 'readonly');
+                const req = tx.objectStore('files').getAll();
+                req.onsuccess = () => resolve(req.result || []);
+                req.onerror = () => reject(req.error);
+            });
+            records.forEach(rec => {
+                if (rec && rec.repoPath && rec.base64) {
+                    const mime = rec.mime || 'image/webp';
+                    pendingUploads.set(rec.repoPath, { base64: rec.base64, mime });
+                    uploadedPreviewMap.set(rec.repoPath, `data:${mime};base64,${rec.base64}`);
+                }
+            });
+        } catch { /* ignore */ }
+    }
+
+    async function clearPersistedPendingUploads() {
+        pendingUploads.clear();
+        try {
+            const db = await openPendingUploadsDb();
+            if (!db) return;
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction('files', 'readwrite');
+                tx.objectStore('files').clear();
+                tx.oncomplete = resolve;
+                tx.onerror = () => reject(tx.error);
+            });
+        } catch { /* ignore */ }
+    }
+
+    function getGitHubRawFallbackUrl(src) {
+        if (typeof src !== 'string' || !src.trim() || /^https?:\/\//i.test(src) || /^blob:|^data:/i.test(src)) {
+            return null;
+        }
+        const cleanPath = src.replace(/^\/+/, '');
+        return `https://raw.githubusercontent.com/${encodeURIComponent(githubConfig.owner)}/${encodeURIComponent(githubConfig.repo)}/${encodeURIComponent(githubConfig.branch)}/${cleanPath}`;
+    }
+
+    function attachGitHubFallback(imgEl, originalSrc) {
+        if (!imgEl || !originalSrc) return;
+        const rawUrl = getGitHubRawFallbackUrl(originalSrc);
+        if (!rawUrl) return;
+        imgEl.onerror = () => {
+            if (imgEl.dataset.fallbackTried === '1') return;
+            imgEl.dataset.fallbackTried = '1';
+            imgEl.src = rawUrl;
+        };
+    }
 
     function resolveDisplaySrc(src) {
         return uploadedPreviewMap.get(src) || src;
@@ -357,12 +513,65 @@ document.addEventListener('DOMContentLoaded', () => {
         return null;
     }
 
-    async function optimizeImageToBase64(file, maxDimension = 1600) {
+    const IMAGE_TARGET_PRESETS = {
+        catalogo: { width: 1200, height: 900 },
+        carrusel: { width: 1600, height: 900 }
+    };
+
+    function computeImageTransform(srcW, srcH, targetW, targetH, autoFit) {
+        if (!autoFit || !targetW || !targetH) {
+            const maxDim = 1600;
+            if (srcW > maxDim || srcH > maxDim) {
+                const scale = maxDim / Math.max(srcW, srcH);
+                return {
+                    sx: 0, sy: 0, sw: srcW, sh: srcH,
+                    dw: Math.round(srcW * scale), dh: Math.round(srcH * scale),
+                    action: 'reducida a proporción'
+                };
+            }
+            return {
+                sx: 0, sy: 0, sw: srcW, sh: srcH,
+                dw: srcW, dh: srcH,
+                action: 'tamaño original'
+            };
+        }
+
+        // Cover-fit: crops centered if larger/different ratio, scales UP proportionally if smaller
+        const scale = Math.max(targetW / srcW, targetH / srcH);
+        const sw = Math.min(srcW, targetW / scale);
+        const sh = Math.min(srcH, targetH / scale);
+        const sx = (srcW - sw) / 2;
+        const sy = (srcH - sh) / 2;
+
+        let action = 'ajustada';
+        if (srcW < targetW || srcH < targetH) {
+            action = (Math.abs(sw - srcW) > 1 || Math.abs(sh - srcH) > 1)
+                ? 'ampliada a proporción y recortada'
+                : 'ampliada a proporción';
+        } else if (srcW > targetW || srcH > targetH) {
+            action = (Math.abs(sw - srcW) > 1 || Math.abs(sh - srcH) > 1)
+                ? 'recortada y ajustada'
+                : 'ajustada a proporción';
+        }
+
+        return { sx, sy, sw, sh, dw: targetW, dh: targetH, action };
+    }
+
+    async function processImageFile(file, { targetWidth = 1200, targetHeight = 900, autoFit = true } = {}) {
         // Keep animated GIFs intact or fallback when canvas/Image aren't available
         if (file.type === 'image/gif' || typeof document === 'undefined' || typeof Image === 'undefined') {
             const buf = await file.arrayBuffer();
             const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : file.type === 'image/gif' ? 'gif' : 'jpg';
-            return { base64: bytesToBase64(new Uint8Array(buf)), ext };
+            return {
+                base64: bytesToBase64(new Uint8Array(buf)),
+                ext,
+                blob: null,
+                origW: null,
+                origH: null,
+                outW: null,
+                outH: null,
+                action: 'original'
+            };
         }
 
         const dataUrl = await new Promise((resolve, reject) => {
@@ -379,35 +588,44 @@ document.addEventListener('DOMContentLoaded', () => {
             el.src = dataUrl;
         });
 
-        let { naturalWidth: w, naturalHeight: h } = img;
-        if (w > maxDimension || h > maxDimension) {
-            const scale = maxDimension / Math.max(w, h);
-            w = Math.round(w * scale);
-            h = Math.round(h * scale);
-        }
+        const origW = img.naturalWidth;
+        const origH = img.naturalHeight;
+        const tf = computeImageTransform(origW, origH, targetWidth, targetHeight, autoFit);
 
         const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
+        canvas.width = tf.dw;
+        canvas.height = tf.dh;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
             const buf = await file.arrayBuffer();
-            return { base64: bytesToBase64(new Uint8Array(buf)), ext: 'jpg' };
+            return { base64: bytesToBase64(new Uint8Array(buf)), ext: 'jpg', blob: null, origW, origH, outW: origW, outH: origH, action: 'original' };
         }
-        ctx.drawImage(img, 0, 0, w, h);
+
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, tf.sx, tf.sy, tf.sw, tf.sh, 0, 0, tf.dw, tf.dh);
 
         // Prefer WebP for smaller size; fallback to JPEG if browser lacks WebP canvas encoder
         let outMime = 'image/webp';
         let outExt = 'webp';
-        let blob = await new Promise(resolve => canvas.toBlob(resolve, outMime, 0.84));
+        let blob = await new Promise(resolve => canvas.toBlob(resolve, outMime, 0.86));
         if (!blob || blob.type !== 'image/webp') {
             outMime = 'image/jpeg';
             outExt = 'jpg';
-            blob = await new Promise(resolve => canvas.toBlob(resolve, outMime, 0.85));
+            blob = await new Promise(resolve => canvas.toBlob(resolve, outMime, 0.88));
         }
 
         const buf = await blob.arrayBuffer();
-        return { base64: bytesToBase64(new Uint8Array(buf)), ext: outExt };
+        return {
+            base64: bytesToBase64(new Uint8Array(buf)),
+            ext: outExt,
+            blob,
+            origW,
+            origH,
+            outW: tf.dw,
+            outH: tf.dh,
+            action: tf.action
+        };
     }
 
     function buildUploadPath(prefix, ext) {
@@ -534,6 +752,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (heroTitleEl) heroTitleEl.textContent = siteData.siteInfo.heroTitle;
         if (heroDescEl) heroDescEl.textContent = siteData.siteInfo.heroDesc;
 
+        const footerWaBtn = document.querySelector('a.whatsapp-btn');
+        if (footerWaBtn && siteData.contact.whatsappNumber) {
+            footerWaBtn.href = `https://wa.me/${siteData.contact.whatsappNumber}`;
+        }
+
         const servicesContainer = document.getElementById('services-container');
         if (servicesContainer) {
             servicesContainer.replaceChildren();
@@ -578,7 +801,11 @@ document.addEventListener('DOMContentLoaded', () => {
         images.forEach((imgSrc, index) => {
             const slide = document.createElement('div');
             slide.className = index === 0 ? 'hero-slide active' : 'hero-slide';
-            slide.style.backgroundImage = `url("${resolveDisplaySrc(imgSrc)}")`;
+            const primarySrc = resolveDisplaySrc(imgSrc);
+            const fallbackUrl = primarySrc === imgSrc ? getGitHubRawFallbackUrl(imgSrc) : null;
+            slide.style.backgroundImage = fallbackUrl
+                ? `url("${primarySrc}"), url("${fallbackUrl}")`
+                : `url("${primarySrc}")`;
             carouselContainer.appendChild(slide);
         });
 
@@ -600,9 +827,175 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 5000);
     }
 
+    const WHATSAPP_SVG_PATH = 'M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.73-1.464L0 24zm6.59-4.846c1.6.95 3.197 1.451 4.757 1.453 5.356 0 9.713-4.359 9.716-9.721.002-2.597-1.005-5.038-2.839-6.871-1.833-1.833-4.272-2.84-6.873-2.842-5.36 0-9.72 4.36-9.723 9.724-.001 1.705.474 3.371 1.375 4.805l-.972 3.548 3.65-.957zm11.524-7.093c-.313-.156-1.854-.915-2.141-1.019-.287-.104-.497-.156-.707.156-.21.312-.811 1.019-.993 1.228-.182.208-.364.234-.677.078-.312-.156-1.32-.486-2.515-1.55-.93-.829-1.558-1.854-1.74-2.165-.182-.313-.02-.482.137-.638.141-.14.313-.365.47-.547.156-.182.21-.312.313-.52.104-.208.052-.39-.026-.547-.079-.156-.707-1.702-.97-2.33-.256-.612-.516-.529-.708-.539-.183-.01-.392-.01-.601-.01-.208 0-.547.078-.833.39-.286.313-1.096 1.071-1.096 2.613 0 1.541 1.121 3.029 1.277 3.238.156.208 2.207 3.37 5.348 4.729.747.322 1.33.515 1.786.66.752.239 1.437.205 1.977.125.602-.09 1.854-.758 2.115-1.456.26-.698.26-1.298.182-1.424-.078-.126-.287-.208-.6-.364z';
+
+    function createWhatsAppIconSvg() {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = typeof document.createElementNS === 'function'
+            ? document.createElementNS(ns, 'svg')
+            : document.createElement('svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        const pathEl = typeof document.createElementNS === 'function'
+            ? document.createElementNS(ns, 'path')
+            : document.createElement('path');
+        pathEl.setAttribute('d', WHATSAPP_SVG_PATH);
+        svg.appendChild(pathEl);
+        return svg;
+    }
+
+    // --- GALLERY LIGHTBOX (ENLARGED VIEW ON MOBILE TAP & DESKTOP CLICK) ---
+    const galleryLightbox = document.getElementById('gallery-lightbox');
+    const lightboxCloseBtn = document.getElementById('lightbox-close-btn');
+    const lightboxPrevBtn = document.getElementById('lightbox-prev-btn');
+    const lightboxNextBtn = document.getElementById('lightbox-next-btn');
+    const lightboxImg = document.getElementById('lightbox-img');
+    const lightboxTitle = document.getElementById('lightbox-title');
+    const lightboxDesc = document.getElementById('lightbox-desc');
+    const lightboxPrice = document.getElementById('lightbox-price');
+    const lightboxWaBtn = document.getElementById('lightbox-wa-btn');
+
+    let lightboxItems = [];
+    let lightboxIndex = 0;
+    let activeGalleryFilter = 'all';
+
+    function renderGalleryFilters() {
+        const container = document.getElementById('gallery-filters');
+        if (!container) return;
+
+        const validIds = new Set(siteData.galleryCategories.map(c => c.id));
+        if (activeGalleryFilter !== 'all' && !validIds.has(activeGalleryFilter)) {
+            activeGalleryFilter = 'all';
+        }
+
+        container.replaceChildren();
+        const allItems = [{ id: 'all', label: 'Todo' }, ...siteData.galleryCategories];
+        allItems.forEach(cat => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = cat.id === activeGalleryFilter ? 'filter-btn active' : 'filter-btn';
+            btn.textContent = cat.label;
+            btn.setAttribute('data-filter', cat.id);
+            btn.addEventListener('click', () => {
+                activeGalleryFilter = cat.id;
+                container.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                applyGalleryFilter(cat.id);
+            });
+            container.appendChild(btn);
+        });
+    }
+
+    function getVisibleGalleryItems() {
+        return siteData.galleryImages.filter(
+            img => isSafeImageUrl(img.src) && (activeGalleryFilter === 'all' || img.category === activeGalleryFilter)
+        );
+    }
+
+    function renderLightboxSlide() {
+        const img = lightboxItems[lightboxIndex];
+        if (!img) return;
+        const whatsappNumber = siteData.contact.whatsappNumber || '18295550199';
+
+        if (lightboxImg) {
+            lightboxImg.dataset.fallbackTried = '';
+            lightboxImg.src = resolveDisplaySrc(img.src);
+            lightboxImg.alt = img.alt;
+            attachGitHubFallback(lightboxImg, img.src);
+        }
+        if (lightboxTitle) lightboxTitle.textContent = img.alt;
+        if (lightboxDesc) lightboxDesc.textContent = img.desc;
+
+        if (img.price) {
+            if (lightboxPrice) {
+                lightboxPrice.textContent = img.price;
+                lightboxPrice.classList.remove('hidden');
+            }
+            if (lightboxWaBtn) {
+                const waMsg = `Hola, me interesa el producto "${img.alt}" (${img.price}) del catálogo de Palo Seco. ¿Está disponible?`;
+                lightboxWaBtn.href = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(waMsg)}`;
+                lightboxWaBtn.classList.remove('hidden');
+            }
+        } else {
+            if (lightboxPrice) lightboxPrice.classList.add('hidden');
+            if (lightboxWaBtn) lightboxWaBtn.classList.add('hidden');
+        }
+
+        const showNav = lightboxItems.length > 1;
+        if (lightboxPrevBtn) lightboxPrevBtn.classList.toggle('hidden', !showNav);
+        if (lightboxNextBtn) lightboxNextBtn.classList.toggle('hidden', !showNav);
+    }
+
+    function openGalleryLightbox(targetImg) {
+        if (!galleryLightbox) return;
+        lightboxItems = getVisibleGalleryItems();
+        if (lightboxItems.length === 0) return;
+        const foundIdx = lightboxItems.indexOf(targetImg);
+        lightboxIndex = foundIdx >= 0 ? foundIdx : 0;
+        renderLightboxSlide();
+        openDialog(galleryLightbox);
+    }
+
+    if (galleryLightbox) {
+        enableBackdropClose(galleryLightbox);
+        if (lightboxCloseBtn) {
+            lightboxCloseBtn.addEventListener('click', () => closeDialog(galleryLightbox));
+        }
+        if (lightboxPrevBtn) {
+            lightboxPrevBtn.addEventListener('click', () => {
+                if (lightboxItems.length <= 1) return;
+                lightboxIndex = (lightboxIndex - 1 + lightboxItems.length) % lightboxItems.length;
+                renderLightboxSlide();
+            });
+        }
+        if (lightboxNextBtn) {
+            lightboxNextBtn.addEventListener('click', () => {
+                if (lightboxItems.length <= 1) return;
+                lightboxIndex = (lightboxIndex + 1) % lightboxItems.length;
+                renderLightboxSlide();
+            });
+        }
+        galleryLightbox.addEventListener('keydown', (e) => {
+            if (lightboxItems.length <= 1) return;
+            if (e.key === 'ArrowLeft') {
+                lightboxIndex = (lightboxIndex - 1 + lightboxItems.length) % lightboxItems.length;
+                renderLightboxSlide();
+            } else if (e.key === 'ArrowRight') {
+                lightboxIndex = (lightboxIndex + 1) % lightboxItems.length;
+                renderLightboxSlide();
+            }
+        });
+
+        // Mobile horizontal swipe between enlarged photos
+        let touchStartX = null;
+        galleryLightbox.addEventListener('touchstart', (e) => {
+            if (e.touches && e.touches.length === 1) touchStartX = e.touches[0].clientX;
+        }, { passive: true });
+        galleryLightbox.addEventListener('touchend', (e) => {
+            if (touchStartX === null || !e.changedTouches || e.changedTouches.length !== 1 || lightboxItems.length <= 1) {
+                touchStartX = null;
+                return;
+            }
+            const dx = e.changedTouches[0].clientX - touchStartX;
+            touchStartX = null;
+            if (Math.abs(dx) > 45) {
+                lightboxIndex = dx > 0
+                    ? (lightboxIndex - 1 + lightboxItems.length) % lightboxItems.length
+                    : (lightboxIndex + 1) % lightboxItems.length;
+                renderLightboxSlide();
+            }
+        }, { passive: true });
+    }
+
     function renderGallery() {
         const grid = document.getElementById('gallery-grid');
         if (!grid) return;
+
+        const whatsappNumber = siteData.contact.whatsappNumber || '18295550199';
+        const supportsHoverZoom = typeof window !== 'undefined'
+            && typeof window.matchMedia === 'function'
+            && window.matchMedia('(hover: hover) and (pointer: fine)').matches
+            && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
         grid.replaceChildren();
         siteData.galleryImages.forEach(img => {
@@ -611,10 +1004,34 @@ document.addEventListener('DOMContentLoaded', () => {
             item.className = 'gallery-item';
             item.dataset.category = img.category;
 
+            const zoomBtn = document.createElement('button');
+            zoomBtn.type = 'button';
+            zoomBtn.className = 'gallery-zoom-trigger';
+            zoomBtn.setAttribute('aria-label', `Ampliar imagen: ${img.alt}`);
+
             const imageEl = document.createElement('img');
             imageEl.src = resolveDisplaySrc(img.src);
             imageEl.alt = img.alt;
             imageEl.loading = 'lazy';
+            attachGitHubFallback(imageEl, img.src);
+            zoomBtn.appendChild(imageEl);
+
+            // Smooth cursor-following hover zoom on mouse devices
+            if (supportsHoverZoom) {
+                zoomBtn.addEventListener('mousemove', (e) => {
+                    const rect = zoomBtn.getBoundingClientRect();
+                    if (!rect.width || !rect.height) return;
+                    const xPct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+                    const yPct = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+                    imageEl.style.transformOrigin = `${xPct.toFixed(1)}% ${yPct.toFixed(1)}%`;
+                });
+                zoomBtn.addEventListener('mouseleave', () => {
+                    imageEl.style.transformOrigin = 'center center';
+                });
+            }
+
+            // Enlarge photo on mobile tap or desktop click
+            zoomBtn.addEventListener('click', () => openGalleryLightbox(img));
 
             const overlay = document.createElement('div');
             overlay.className = 'gallery-overlay';
@@ -624,14 +1041,35 @@ document.addEventListener('DOMContentLoaded', () => {
             p.textContent = img.desc;
             overlay.append(h4, p);
 
-            item.append(imageEl, overlay);
+            if (img.price) {
+                item.classList.add('has-price');
+
+                const priceBadge = document.createElement('span');
+                priceBadge.className = 'gallery-price-badge';
+                priceBadge.textContent = img.price;
+                item.appendChild(priceBadge);
+
+                const overlayPrice = document.createElement('span');
+                overlayPrice.className = 'gallery-overlay-price';
+                overlayPrice.textContent = img.price;
+                overlay.appendChild(overlayPrice);
+
+                const waSticker = document.createElement('a');
+                waSticker.className = 'gallery-wa-sticker';
+                waSticker.target = '_blank';
+                waSticker.rel = 'noopener noreferrer';
+                waSticker.setAttribute('aria-label', `Preguntar por ${img.alt} por WhatsApp`);
+                const waMsg = `Hola, me interesa el producto "${img.alt}" (${img.price}) del catálogo de Palo Seco. ¿Está disponible?`;
+                waSticker.href = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(waMsg)}`;
+                waSticker.appendChild(createWhatsAppIconSvg());
+                item.append(zoomBtn, overlay, waSticker);
+            } else {
+                item.append(zoomBtn, overlay);
+            }
             grid.appendChild(item);
         });
 
-        const activeFilter = document.querySelector('.filter-btn.active');
-        if (activeFilter) {
-            applyGalleryFilter(activeFilter.getAttribute('data-filter'));
-        }
+        applyGalleryFilter(activeGalleryFilter);
     }
 
     function applyGalleryFilter(filterValue) {
@@ -1068,6 +1506,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         updateSyncBadge();
         renderAdminEventsList();
+        renderCategorySelect();
+        renderAdminCategoriesList();
         renderAdminImagesList();
         renderAdminCarouselList();
         renderAdminUsersList();
@@ -1260,17 +1700,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
             markDraftDirty();
             renderStaticContent();
+            renderGallery();
             if (selectedDateIso) showEventDetails(selectedDateIso);
             showBanner(infoFormFeedback, 'Información actualizada localmente. Pulsa "Publicar en GitHub" para hacerla pública.', 'success');
         });
     }
 
     // --- ADMIN-ONLY IMAGE UPLOAD TO GITHUB ---
-    function wireUploadPreview(fileInputId, previewWrapId, previewImgId, clearBtnId, feedbackEl) {
+    function wireUploadPreview(config) {
+        const {
+            fileInputId,
+            autoFitCheckboxId,
+            previewWrapId,
+            previewImgId,
+            previewMetaId,
+            clearBtnId,
+            presetKey,
+            feedbackEl
+        } = config;
+
         const fileInput = document.getElementById(fileInputId);
+        const autoFitCheckbox = document.getElementById(autoFitCheckboxId);
         const previewWrap = document.getElementById(previewWrapId);
         const previewImg = document.getElementById(previewImgId);
+        const previewMeta = document.getElementById(previewMetaId);
         const clearBtn = document.getElementById(clearBtnId);
+        const preset = IMAGE_TARGET_PRESETS[presetKey] || { width: 1200, height: 900 };
         let currentObjectUrl = null;
 
         function clearSelection() {
@@ -1280,30 +1735,58 @@ document.addEventListener('DOMContentLoaded', () => {
                 currentObjectUrl = null;
             }
             if (previewImg) previewImg.src = '';
+            if (previewMeta) previewMeta.textContent = '';
             if (previewWrap) previewWrap.classList.add('hidden');
         }
 
-        if (fileInput) {
-            fileInput.addEventListener('change', () => {
-                const file = fileInput.files && fileInput.files[0];
-                if (!file) {
-                    clearSelection();
-                    return;
-                }
-                const validationErr = validateImageFile(file);
-                if (validationErr) {
-                    clearSelection();
-                    showBanner(feedbackEl, validationErr, 'error');
-                    return;
-                }
-                hideBanner(feedbackEl);
+        async function refreshPreview() {
+            const file = fileInput && fileInput.files && fileInput.files[0];
+            if (!file) {
+                clearSelection();
+                return;
+            }
+            const validationErr = validateImageFile(file);
+            if (validationErr) {
+                clearSelection();
+                showBanner(feedbackEl, validationErr, 'error');
+                return;
+            }
+            hideBanner(feedbackEl);
+
+            const autoFit = autoFitCheckbox ? autoFitCheckbox.checked : true;
+            try {
+                const processed = await processImageFile(file, {
+                    targetWidth: preset.width,
+                    targetHeight: preset.height,
+                    autoFit
+                });
                 if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
-                currentObjectUrl = URL.createObjectURL(file);
+                currentObjectUrl = URL.createObjectURL(processed.blob || file);
                 if (previewImg) previewImg.src = currentObjectUrl;
+                if (previewMeta) {
+                    if (processed.origW && processed.outW) {
+                        previewMeta.textContent = `Original: ${processed.origW} × ${processed.origH} px → Final: ${processed.outW} × ${processed.outH} px (${processed.action})`;
+                    } else {
+                        previewMeta.textContent = 'Lista para subir';
+                    }
+                }
                 if (previewWrap) previewWrap.classList.remove('hidden');
-            });
+            } catch (err) {
+                clearSelection();
+                showBanner(feedbackEl, err.message || 'No se pudo procesar la imagen.', 'error');
+            }
         }
 
+        if (fileInput) {
+            fileInput.addEventListener('change', refreshPreview);
+        }
+        if (autoFitCheckbox) {
+            autoFitCheckbox.addEventListener('change', () => {
+                if (fileInput && fileInput.files && fileInput.files[0]) {
+                    refreshPreview();
+                }
+            });
+        }
         if (clearBtn) {
             clearBtn.addEventListener('click', clearSelection);
         }
@@ -1311,7 +1794,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return { clearSelection };
     }
 
-    async function uploadAdminImageToGitHub(file, prefix) {
+    async function stageAdminImageLocally(file, prefix, autoFit = true) {
         if (!isAdminLoggedIn) {
             throw new Error('Acceso denegado: solo el administrador autenticado puede subir fotos.');
         }
@@ -1321,24 +1804,27 @@ document.addEventListener('DOMContentLoaded', () => {
             throw new Error(validationErr);
         }
 
-        const owner = (document.getElementById('gh-owner')?.value || githubConfig.owner).trim();
-        const repo = (document.getElementById('gh-repo')?.value || githubConfig.repo).trim();
-        const branch = (document.getElementById('gh-branch')?.value || githubConfig.branch).trim();
-        const token = getStoredGithubToken();
+        const preset = IMAGE_TARGET_PRESETS[prefix] || { width: 1200, height: 900 };
+        const processed = await processImageFile(file, {
+            targetWidth: preset.width,
+            targetHeight: preset.height,
+            autoFit
+        });
+        const repoPath = buildUploadPath(prefix, processed.ext);
+        const mime = processed.ext === 'webp' ? 'image/webp'
+            : processed.ext === 'png' ? 'image/png'
+            : processed.ext === 'gif' ? 'image/gif'
+            : 'image/jpeg';
 
-        if (!token) {
-            const err = new Error('Primero configura tu GitHub Personal Access Token en la pestaña "Publicar (GitHub)" para subir fotos desde tu dispositivo.');
-            err.code = 'MISSING_TOKEN';
-            throw err;
-        }
+        pendingUploads.set(repoPath, { base64: processed.base64, mime });
+        await persistPendingUpload(repoPath, processed.base64, mime);
+        const previewUrl = `data:${mime};base64,${processed.base64}`;
+        uploadedPreviewMap.set(repoPath, previewUrl);
+        return repoPath;
+    }
 
-        const remember = Boolean(document.getElementById('gh-remember-token')?.checked);
-        saveGithubToken(token, remember);
-
-        const { base64, ext } = await optimizeImageToBase64(file, 1600);
-        const repoPath = buildUploadPath(prefix, ext);
+    async function uploadSingleFileToGitHub({ owner, repo, branch, token, repoPath, base64 }) {
         const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${repoPath}`;
-
         const putRes = await fetch(apiUrl, {
             method: 'PUT',
             headers: {
@@ -1365,24 +1851,224 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             throw new Error(`Error al subir la foto a GitHub${detail}.`);
         }
-
-        // Keep an instant local preview until GitHub Pages finishes rebuilding
-        const previewUrl = URL.createObjectURL(file);
-        uploadedPreviewMap.set(repoPath, previewUrl);
-        return repoPath;
     }
 
-    // --- ADMIN TAB 3: GALLERY ---
+    // --- ADMIN TAB 3: GALLERY & CUSTOM CATEGORIES ---
+    const categoryForm = document.getElementById('category-form');
+    const editingCatIdInput = document.getElementById('editing-cat-id');
+    const newCatNameInput = document.getElementById('new-cat-name');
+    const addCatBtn = document.getElementById('add-cat-btn');
+    const cancelEditCatBtn = document.getElementById('cancel-edit-cat-btn');
+    const categoryFormFeedback = document.getElementById('category-form-feedback');
+
+    function resetCategoryForm() {
+        if (editingCatIdInput) editingCatIdInput.value = '';
+        if (categoryForm) categoryForm.reset();
+        if (addCatBtn) addCatBtn.textContent = 'Agregar';
+        if (cancelEditCatBtn) cancelEditCatBtn.classList.add('hidden');
+    }
+
+    function renderCategorySelect() {
+        const select = document.getElementById('new-img-cat');
+        if (!select) return;
+        const prevValue = select.value;
+        select.replaceChildren();
+        siteData.galleryCategories.forEach(cat => {
+            const opt = document.createElement('option');
+            opt.value = cat.id;
+            opt.textContent = cat.label;
+            select.appendChild(opt);
+        });
+        if (prevValue && siteData.galleryCategories.some(c => c.id === prevValue)) {
+            select.value = prevValue;
+        } else if (siteData.galleryCategories[0]) {
+            select.value = siteData.galleryCategories[0].id;
+        }
+    }
+
+    function renderAdminCategoriesList() {
+        const container = document.getElementById('admin-categories-list');
+        if (!container) return;
+
+        container.replaceChildren();
+        siteData.galleryCategories.forEach(cat => {
+            const count = siteData.galleryImages.filter(img => img.category === cat.id).length;
+            const row = document.createElement('div');
+            row.className = 'admin-list-item';
+
+            const info = document.createElement('div');
+            info.className = 'admin-list-item-info';
+            const strong = document.createElement('strong');
+            strong.textContent = cat.label;
+            const span = document.createElement('span');
+            span.textContent = count === 1 ? '1 producto/imagen' : `${count} productos/imágenes`;
+            info.append(strong, span);
+
+            const actions = document.createElement('div');
+            actions.className = 'admin-item-actions';
+
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'btn-edit';
+            editBtn.textContent = 'Editar';
+            editBtn.setAttribute('aria-label', `Renombrar categoría ${cat.label}`);
+            editBtn.addEventListener('click', () => {
+                if (editingCatIdInput) editingCatIdInput.value = cat.id;
+                if (newCatNameInput) {
+                    newCatNameInput.value = cat.label;
+                    newCatNameInput.focus();
+                }
+                if (addCatBtn) addCatBtn.textContent = 'Guardar';
+                if (cancelEditCatBtn) cancelEditCatBtn.classList.remove('hidden');
+                hideBanner(categoryFormFeedback);
+            });
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn-delete';
+            delBtn.textContent = 'Quitar';
+            delBtn.setAttribute('aria-label', `Eliminar categoría ${cat.label}`);
+            if (siteData.galleryCategories.length <= 1) {
+                delBtn.disabled = true;
+                delBtn.style.opacity = '0.5';
+                delBtn.style.cursor = 'not-allowed';
+            } else {
+                delBtn.addEventListener('click', () => {
+                    siteData.galleryCategories = siteData.galleryCategories.filter(c => c.id !== cat.id);
+                    const fallbackCat = siteData.galleryCategories[0];
+                    let movedCount = 0;
+                    siteData.galleryImages.forEach(img => {
+                        if (img.category === cat.id && fallbackCat) {
+                            img.category = fallbackCat.id;
+                            movedCount++;
+                        }
+                    });
+                    if (editingCatIdInput && editingCatIdInput.value === cat.id) {
+                        resetCategoryForm();
+                    }
+                    markDraftDirty();
+                    renderCategorySelect();
+                    renderAdminCategoriesList();
+                    renderAdminImagesList();
+                    renderGalleryFilters();
+                    renderGallery();
+                    const movedNote = movedCount > 0 && fallbackCat
+                        ? ` ${movedCount} imagen(es) se movieron a "${fallbackCat.label}".`
+                        : '';
+                    showBanner(categoryFormFeedback, `Categoría "${cat.label}" eliminada.${movedNote} Recuerda publicar en GitHub.`, 'info');
+                });
+            }
+
+            actions.append(editBtn, delBtn);
+            row.append(info, actions);
+            container.appendChild(row);
+        });
+    }
+
+    if (cancelEditCatBtn) {
+        cancelEditCatBtn.addEventListener('click', () => {
+            resetCategoryForm();
+            hideBanner(categoryFormFeedback);
+        });
+    }
+
+    if (categoryForm) {
+        categoryForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const label = (newCatNameInput?.value || '').trim();
+            if (!label) {
+                showBanner(categoryFormFeedback, 'Escribe un nombre para la categoría.', 'error');
+                return;
+            }
+
+            const editingId = editingCatIdInput ? editingCatIdInput.value : '';
+            if (editingId) {
+                const duplicate = siteData.galleryCategories.some(
+                    c => c.id !== editingId && c.label.toLowerCase() === label.toLowerCase()
+                );
+                if (duplicate) {
+                    showBanner(categoryFormFeedback, 'Ya existe otra categoría con ese nombre.', 'error');
+                    return;
+                }
+                const target = siteData.galleryCategories.find(c => c.id === editingId);
+                if (target) target.label = label;
+                markDraftDirty();
+                resetCategoryForm();
+                renderCategorySelect();
+                renderAdminCategoriesList();
+                renderAdminImagesList();
+                renderGalleryFilters();
+                showBanner(categoryFormFeedback, `Categoría renombrada a "${label}". Pulsa "Publicar en GitHub" para guardar.`, 'success');
+                return;
+            }
+
+            const newId = slugifyCategory(label);
+            if (siteData.galleryCategories.some(c => c.id === newId || c.label.toLowerCase() === label.toLowerCase())) {
+                showBanner(categoryFormFeedback, 'Esa categoría ya existe en el catálogo.', 'error');
+                return;
+            }
+
+            siteData.galleryCategories.push({ id: newId, label });
+            markDraftDirty();
+            resetCategoryForm();
+            renderCategorySelect();
+            const catSelect = document.getElementById('new-img-cat');
+            if (catSelect) catSelect.value = newId;
+            renderAdminCategoriesList();
+            renderGalleryFilters();
+            showBanner(categoryFormFeedback, `Categoría "${label}" creada y seleccionada. Pulsa "Publicar en GitHub" para hacerla pública.`, 'success');
+        });
+    }
+
     const galleryForm = document.getElementById('gallery-form');
+    const galleryFormHeading = document.getElementById('gallery-form-heading');
+    const editingImgIndexInput = document.getElementById('editing-img-index');
     const galleryFormFeedback = document.getElementById('gallery-form-feedback');
     const addImgBtn = document.getElementById('add-img-btn');
-    const galleryUploadPreview = wireUploadPreview(
-        'new-img-file',
-        'new-img-preview-wrap',
-        'new-img-preview',
-        'clear-img-file-btn',
-        galleryFormFeedback
-    );
+    const cancelEditImgBtn = document.getElementById('cancel-edit-img-btn');
+    const galleryUploadPreview = wireUploadPreview({
+        fileInputId: 'new-img-file',
+        autoFitCheckboxId: 'new-img-auto-fit',
+        previewWrapId: 'new-img-preview-wrap',
+        previewImgId: 'new-img-preview',
+        previewMetaId: 'new-img-preview-meta',
+        clearBtnId: 'clear-img-file-btn',
+        presetKey: 'catalogo',
+        feedbackEl: galleryFormFeedback
+    });
+
+    function resetGalleryForm() {
+        if (editingImgIndexInput) editingImgIndexInput.value = '';
+        if (galleryForm) galleryForm.reset();
+        galleryUploadPreview.clearSelection();
+        if (galleryFormHeading) galleryFormHeading.textContent = 'Agregar Imagen al Catálogo';
+        if (addImgBtn) addImgBtn.textContent = 'Agregar al Catálogo';
+        if (cancelEditImgBtn) cancelEditImgBtn.classList.add('hidden');
+    }
+
+    function startEditGalleryItem(img, index) {
+        if (!editingImgIndexInput) return;
+        editingImgIndexInput.value = String(index);
+        document.getElementById('new-img-url').value = img.src || '';
+        document.getElementById('new-img-alt').value = img.alt || '';
+        document.getElementById('new-img-desc').value = img.desc || '';
+        const priceEl = document.getElementById('new-img-price');
+        if (priceEl) priceEl.value = img.price || '';
+        document.getElementById('new-img-cat').value = img.category || 'madera';
+        galleryUploadPreview.clearSelection();
+        if (galleryFormHeading) galleryFormHeading.textContent = 'Editar Producto / Imagen';
+        if (addImgBtn) addImgBtn.textContent = 'Guardar Cambios';
+        if (cancelEditImgBtn) cancelEditImgBtn.classList.remove('hidden');
+        hideBanner(galleryFormFeedback);
+        if (priceEl) priceEl.focus();
+    }
+
+    if (cancelEditImgBtn) {
+        cancelEditImgBtn.addEventListener('click', () => {
+            resetGalleryForm();
+            hideBanner(galleryFormFeedback);
+        });
+    }
 
     function renderAdminImagesList() {
         const container = document.getElementById('admin-images-list');
@@ -1406,8 +2092,21 @@ document.addEventListener('DOMContentLoaded', () => {
             const strong = document.createElement('strong');
             strong.textContent = img.alt;
             const span = document.createElement('span');
-            span.textContent = `Categoría: ${img.category}`;
+            const catLabel = getCategoryLabel(img.category);
+            span.textContent = img.price
+                ? `Categoría: ${catLabel} · Precio: ${img.price}`
+                : `Categoría: ${catLabel}`;
             info.append(strong, span);
+
+            const actions = document.createElement('div');
+            actions.className = 'admin-item-actions';
+
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'btn-edit';
+            editBtn.textContent = 'Editar';
+            editBtn.setAttribute('aria-label', `Editar ${img.alt}`);
+            editBtn.addEventListener('click', () => startEditGalleryItem(img, index));
 
             const delBtn = document.createElement('button');
             delBtn.type = 'button';
@@ -1416,12 +2115,17 @@ document.addEventListener('DOMContentLoaded', () => {
             delBtn.setAttribute('aria-label', `Quitar ${img.alt} del catálogo`);
             delBtn.addEventListener('click', () => {
                 siteData.galleryImages.splice(index, 1);
+                if (editingImgIndexInput && editingImgIndexInput.value !== '') {
+                    resetGalleryForm();
+                }
                 markDraftDirty();
+                renderAdminCategoriesList();
                 renderAdminImagesList();
                 renderGallery();
             });
 
-            row.append(info, delBtn);
+            actions.append(editBtn, delBtn);
+            row.append(info, actions);
             container.appendChild(row);
         });
     }
@@ -1434,7 +2138,10 @@ document.addEventListener('DOMContentLoaded', () => {
             let src = document.getElementById('new-img-url').value.trim();
             const alt = document.getElementById('new-img-alt').value.trim();
             const desc = document.getElementById('new-img-desc').value.trim();
+            const price = (document.getElementById('new-img-price')?.value || '').trim();
             const category = document.getElementById('new-img-cat').value;
+            const editIdxRaw = editingImgIndexInput ? editingImgIndexInput.value : '';
+            const isEditing = editIdxRaw !== '' && !Number.isNaN(parseInt(editIdxRaw, 10));
 
             if (!alt || !desc) {
                 showBanner(galleryFormFeedback, 'Completa el título y la descripción breve.', 'error');
@@ -1448,38 +2155,40 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (selectedFile) {
                 if (addImgBtn) addImgBtn.disabled = true;
-                showBanner(galleryFormFeedback, 'Optimizando y subiendo foto al repositorio en GitHub...', 'info');
+                showBanner(galleryFormFeedback, 'Procesando imagen...', 'info');
                 try {
-                    src = await uploadAdminImageToGitHub(selectedFile, 'catalogo');
+                    const autoFit = document.getElementById('new-img-auto-fit')?.checked !== false;
+                    src = await stageAdminImageLocally(selectedFile, 'catalogo', autoFit);
                 } catch (err) {
                     showBanner(galleryFormFeedback, err.message, 'error');
-                    if (err.code === 'MISSING_TOKEN') {
-                        activateAdminTab('tab-publicar');
-                        showBanner(githubPublishStatus, err.message, 'info');
-                    }
-                    if (addImgBtn) addImgBtn.disabled = false;
                     return;
+                } finally {
+                    if (addImgBtn) addImgBtn.disabled = false;
                 }
             }
 
-            siteData.galleryImages.push({ src, alt, desc, category });
+            const entry = { src, alt, desc, category, price };
+            if (isEditing) {
+                const idx = parseInt(editIdxRaw, 10);
+                if (siteData.galleryImages[idx]) {
+                    siteData.galleryImages[idx] = entry;
+                }
+            } else {
+                siteData.galleryImages.push(entry);
+            }
+
             markDraftDirty();
-            galleryForm.reset();
-            galleryUploadPreview.clearSelection();
+            resetGalleryForm();
+            renderAdminCategoriesList();
             renderAdminImagesList();
             renderGallery();
 
-            if (selectedFile) {
-                const published = await publishDataToGitHub({ silentTabSwitch: true });
-                if (addImgBtn) addImgBtn.disabled = false;
-                if (published) {
-                    showBanner(galleryFormFeedback, '¡Foto subida y publicada en el catálogo! Todos los usuarios la verán en 1–2 minutos.', 'success');
-                } else {
-                    showBanner(galleryFormFeedback, 'Foto subida al repositorio, pero faltó actualizar data.json. Pulsa "Publicar en GitHub".', 'info');
-                }
-            } else {
-                showBanner(galleryFormFeedback, 'Imagen agregada al catálogo. Pulsa "Publicar en GitHub" para hacerla visible a todos.', 'success');
-            }
+            const verb = isEditing ? 'Producto/imagen actualizada' : 'Imagen agregada al catálogo';
+            showBanner(
+                galleryFormFeedback,
+                `${verb} en borrador local (sin publicar aún). Cuando termines, pulsa "Publicar en GitHub" para subir los cambios para todos.`,
+                'success'
+            );
         });
     }
 
@@ -1487,13 +2196,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const carouselForm = document.getElementById('carousel-form');
     const carouselFormFeedback = document.getElementById('carousel-form-feedback');
     const addCarouselBtn = document.getElementById('add-carousel-btn');
-    const carouselUploadPreview = wireUploadPreview(
-        'new-carousel-file',
-        'new-carousel-preview-wrap',
-        'new-carousel-preview',
-        'clear-carousel-file-btn',
-        carouselFormFeedback
-    );
+    const carouselUploadPreview = wireUploadPreview({
+        fileInputId: 'new-carousel-file',
+        autoFitCheckboxId: 'new-carousel-auto-fit',
+        previewWrapId: 'new-carousel-preview-wrap',
+        previewImgId: 'new-carousel-preview',
+        previewMetaId: 'new-carousel-preview-meta',
+        clearBtnId: 'clear-carousel-file-btn',
+        presetKey: 'carrusel',
+        feedbackEl: carouselFormFeedback
+    });
 
     function renderAdminCarouselList() {
         const container = document.getElementById('admin-carousel-list');
@@ -1552,17 +2264,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (selectedFile) {
                 if (addCarouselBtn) addCarouselBtn.disabled = true;
-                showBanner(carouselFormFeedback, 'Optimizando y subiendo foto al carrusel en GitHub...', 'info');
+                showBanner(carouselFormFeedback, 'Procesando imagen...', 'info');
                 try {
-                    src = await uploadAdminImageToGitHub(selectedFile, 'carrusel');
+                    const autoFit = document.getElementById('new-carousel-auto-fit')?.checked !== false;
+                    src = await stageAdminImageLocally(selectedFile, 'carrusel', autoFit);
                 } catch (err) {
                     showBanner(carouselFormFeedback, err.message, 'error');
-                    if (err.code === 'MISSING_TOKEN') {
-                        activateAdminTab('tab-publicar');
-                        showBanner(githubPublishStatus, err.message, 'info');
-                    }
-                    if (addCarouselBtn) addCarouselBtn.disabled = false;
                     return;
+                } finally {
+                    if (addCarouselBtn) addCarouselBtn.disabled = false;
                 }
             }
 
@@ -1573,17 +2283,11 @@ document.addEventListener('DOMContentLoaded', () => {
             renderAdminCarouselList();
             renderHeroCarousel();
 
-            if (selectedFile) {
-                const published = await publishDataToGitHub({ silentTabSwitch: true });
-                if (addCarouselBtn) addCarouselBtn.disabled = false;
-                if (published) {
-                    showBanner(carouselFormFeedback, '¡Foto subida y publicada en el carrusel! Todos los usuarios la verán en 1–2 minutos.', 'success');
-                } else {
-                    showBanner(carouselFormFeedback, 'Foto subida al repositorio, pero faltó actualizar data.json. Pulsa "Publicar en GitHub".', 'info');
-                }
-            } else {
-                showBanner(carouselFormFeedback, 'Imagen agregada al carrusel. Pulsa "Publicar en GitHub" para hacerla visible a todos.', 'success');
-            }
+            showBanner(
+                carouselFormFeedback,
+                'Imagen agregada al carrusel en borrador local (sin publicar aún). Cuando termines, pulsa "Publicar en GitHub".',
+                'success'
+            );
         });
     }
 
@@ -1641,6 +2345,31 @@ document.addEventListener('DOMContentLoaded', () => {
         };
 
         try {
+            // 0. Upload any pending local photos still referenced in gallery or carousel
+            const referencedPaths = new Set([
+                ...siteData.galleryImages.map(img => img.src),
+                ...siteData.carouselImages
+            ]);
+            const toUpload = Array.from(pendingUploads.entries()).filter(([repoPath]) => referencedPaths.has(repoPath));
+
+            for (let i = 0; i < toUpload.length; i++) {
+                const [repoPath, payload] = toUpload[i];
+                showBanner(githubPublishStatus, `Subiendo foto ${i + 1} de ${toUpload.length} a GitHub...`, 'info');
+                await uploadSingleFileToGitHub({
+                    owner,
+                    repo,
+                    branch,
+                    token,
+                    repoPath,
+                    base64: payload.base64
+                });
+                pendingUploads.delete(repoPath);
+            }
+            // Clear any discarded pending images no longer referenced
+            await clearPersistedPendingUploads();
+
+            showBanner(githubPublishStatus, 'Publicando data.json en GitHub...', 'info');
+
             // 1. Fetch current SHA (if file exists)
             let sha;
             const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
@@ -1727,9 +2456,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function discardLocalDraft() {
+        await clearPersistedPendingUploads();
         await loadSiteData({ forceRemote: true });
         renderAll();
         renderAdminEventsList();
+        renderCategorySelect();
+        renderAdminCategoriesList();
         renderAdminImagesList();
         renderAdminCarouselList();
         showBanner(githubPublishStatus, 'Borrador local descartado. Se cargaron los datos publicados actualmente.', 'info');
@@ -1828,15 +2560,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // --- GALLERY FILTERS ---
-    document.querySelectorAll('.filter-btn').forEach(button => {
-        button.addEventListener('click', () => {
-            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
-            button.classList.add('active');
-            applyGalleryFilter(button.getAttribute('data-filter'));
-        });
-    });
-
     // --- INITIALIZE APP ---
     function renderAll() {
         renderStaticContent();
@@ -1847,6 +2570,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             resetEventDetails();
         }
+        renderGalleryFilters();
         renderGallery();
         updateSyncBadge();
     }
@@ -1864,6 +2588,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
+        await loadPersistedPendingUploads();
         await loadSiteData();
         renderAll();
     })();

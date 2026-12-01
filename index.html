@@ -152,7 +152,7 @@
                     <p class="section-subtitle">Una muestra visual de nuestros proyectos, piezas restauradas, bendiciones de puertas y talleres.</p>
 
                     <!-- Category Filter Buttons -->
-                    <div class="gallery-filters">
+                    <div class="gallery-filters" id="gallery-filters">
                         <button type="button" class="filter-btn active" data-filter="all">Todo</button>
                         <button type="button" class="filter-btn" data-filter="madera">Madera / Restauración</button>
                         <button type="button" class="filter-btn" data-filter="resina">Taller y Resina</button>
@@ -361,6 +361,13 @@
                             <button type="submit" id="save-info-btn" class="btn btn-primary">Guardar Cambios</button>
                             <div id="info-form-feedback" class="status-banner hidden" aria-live="polite"></div>
                         </form>
+
+                        <div class="image-spec-box" style="margin-top: 24px;">
+                            <strong>Guía de Tamaños Recomendados para Imágenes:</strong>
+                            <span>• <strong>Galería / Catálogo:</strong> 1200 × 900 px (proporción horizontal 4:3, mínimo 800 × 600 px).</span>
+                            <span>• <strong>Carrusel Hero (fondo):</strong> 1600 × 900 px (panorámica horizontal 16:9, mínimo 1280 × 720 px).</span>
+                            <span>• <strong>Formatos y peso:</strong> JPG, PNG o WebP hasta 15 MB (el panel optimiza el tamaño automáticamente).</span>
+                        </div>
                     </div>
 
                     <!-- Tab 3: Manage Gallery/Catalog -->
@@ -368,16 +375,27 @@
                         <h3>Gestionar Galería de Proyectos</h3>
                         <p class="tab-description">Sube fotos directamente desde tu celular o PC (exclusivo del administrador con token de GitHub) o enlaza una imagen existente.</p>
 
+                        <div class="image-spec-box">
+                            <strong>Medidas recomendadas para el Catálogo:</strong>
+                            <span>Tamaño ideal <strong>1200 × 900 px</strong> (proporción horizontal <strong>4:3</strong>, mínimo 800 × 600 px). Formatos <strong>JPG, PNG o WebP</strong> (máx. 15 MB; el panel optimiza el peso automáticamente). Las fotos horizontales 4:3 llenan mejor la tarjeta sin bordes laterales.</span>
+                        </div>
+
                         <div class="admin-split-layout">
                             <form id="gallery-form" class="admin-form-side">
-                                <h4>Agregar Imagen al Catálogo</h4>
+                                <h4 id="gallery-form-heading">Agregar Imagen al Catálogo</h4>
+                                <input type="hidden" id="editing-img-index" value="">
                                 <div class="form-group">
                                     <label for="new-img-file">Subir Foto desde tu Dispositivo:</label>
                                     <input type="file" id="new-img-file" accept="image/jpeg,image/png,image/webp,image/gif" class="file-input-control">
-                                    <span class="field-hint">Solo el administrador autorizado puede subir fotos al repositorio. Se optimiza automáticamente.</span>
+                                    <span class="field-hint">Tamaño ideal: <strong>1200 × 900 px</strong> (horizontal 4:3) · JPG, PNG o WebP · Máx. 15 MB.</span>
+                                    <label class="checkbox-inline">
+                                        <input type="checkbox" id="new-img-auto-fit" checked>
+                                        <span>Ajustar automáticamente a 1200 × 900 px (recorta si excede el tamaño o amplía a proporción si es menor)</span>
+                                    </label>
                                 </div>
                                 <div id="new-img-preview-wrap" class="upload-preview hidden">
                                     <img id="new-img-preview" alt="Vista previa de la imagen seleccionada">
+                                    <span id="new-img-preview-meta" class="upload-preview-meta"></span>
                                     <button type="button" id="clear-img-file-btn" class="btn-link-muted">Quitar foto seleccionada</button>
                                 </div>
                                 <div class="form-group">
@@ -393,6 +411,10 @@
                                     <input type="text" id="new-img-desc" placeholder="Ej. Detalle tallado a mano" required>
                                 </div>
                                 <div class="form-group">
+                                    <label for="new-img-price">Precio (opcional — solo si es producto en venta):</label>
+                                    <input type="text" id="new-img-price" placeholder="Ej. RD$ 1,500 (dejar vacío si no aplica)">
+                                </div>
+                                <div class="form-group">
                                     <label for="new-img-cat">Categoría del Catálogo:</label>
                                     <select id="new-img-cat" required>
                                         <option value="madera">Madera / Restauración</option>
@@ -400,11 +422,30 @@
                                         <option value="sacro">Arte Sacro</option>
                                     </select>
                                 </div>
-                                <button type="submit" id="add-img-btn" class="btn btn-primary w-100">Agregar al Catálogo</button>
+                                <div class="admin-form-actions">
+                                    <button type="submit" id="add-img-btn" class="btn btn-primary w-100">Agregar al Catálogo</button>
+                                    <button type="button" id="cancel-edit-img-btn" class="btn btn-secondary w-100 hidden">Cancelar Edición</button>
+                                </div>
                                 <div id="gallery-form-feedback" class="status-banner hidden" aria-live="polite"></div>
                             </form>
 
                             <div class="admin-list-side">
+                                <div class="category-manager-box">
+                                    <h4>Categorías del Catálogo</h4>
+                                    <form id="category-form" class="category-manager-form">
+                                        <input type="hidden" id="editing-cat-id" value="">
+                                        <div class="category-manager-row">
+                                            <input type="text" id="new-cat-name" aria-label="Nombre de la categoría" placeholder="Ej. Carteras, Souvenirs..." required>
+                                            <button type="submit" id="add-cat-btn" class="btn btn-primary btn-sm">Agregar</button>
+                                            <button type="button" id="cancel-edit-cat-btn" class="btn btn-secondary btn-sm hidden">Cancelar</button>
+                                        </div>
+                                        <div id="category-form-feedback" class="status-banner hidden" aria-live="polite"></div>
+                                    </form>
+                                    <div class="admin-list-container admin-categories-list" id="admin-categories-list">
+                                        <!-- Dynamic list of catalog categories -->
+                                    </div>
+                                </div>
+
                                 <h4>Imágenes en el Catálogo</h4>
                                 <div class="admin-list-container" id="admin-images-list">
                                     <!-- Dynamic list of gallery images -->
@@ -418,16 +459,26 @@
                         <h3>Gestionar Carrusel del Fondo (Hero)</h3>
                         <p class="tab-description">Sube fotos directamente desde tu dispositivo (requiere acceso de administrador en GitHub) o usa una URL/archivo existente.</p>
 
+                        <div class="image-spec-box">
+                            <strong>Medidas recomendadas para el Carrusel Hero:</strong>
+                            <span>Tamaño ideal <strong>1600 × 900 px</strong> (panorámica horizontal <strong>16:9</strong>, mínimo 1280 × 720 px). Formatos <strong>JPG, PNG o WebP</strong> (máx. 15 MB; optimización automática). Evita fotos verticales porque se recortan arriba y abajo al cubrir el fondo.</span>
+                        </div>
+
                         <div class="admin-split-layout">
                             <form id="carousel-form" class="admin-form-side">
                                 <h4>Agregar Imagen al Carrusel</h4>
                                 <div class="form-group">
                                     <label for="new-carousel-file">Subir Foto desde tu Dispositivo:</label>
                                     <input type="file" id="new-carousel-file" accept="image/jpeg,image/png,image/webp,image/gif" class="file-input-control">
-                                    <span class="field-hint">Recomendado: foto horizontal. Se optimiza automáticamente antes de subirla.</span>
+                                    <span class="field-hint">Tamaño ideal: <strong>1600 × 900 px</strong> (panorámica horizontal 16:9) · JPG, PNG o WebP · Máx. 15 MB.</span>
+                                    <label class="checkbox-inline">
+                                        <input type="checkbox" id="new-carousel-auto-fit" checked>
+                                        <span>Ajustar automáticamente a 1600 × 900 px (recorta si excede el tamaño o amplía a proporción si es menor)</span>
+                                    </label>
                                 </div>
                                 <div id="new-carousel-preview-wrap" class="upload-preview hidden">
                                     <img id="new-carousel-preview" alt="Vista previa para el carrusel">
+                                    <span id="new-carousel-preview-meta" class="upload-preview-meta"></span>
                                     <button type="button" id="clear-carousel-file-btn" class="btn-link-muted">Quitar foto seleccionada</button>
                                 </div>
                                 <div class="form-group">
@@ -535,6 +586,28 @@
                         </div>
                     </div>
 
+                </div>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Gallery Lightbox Dialog (enlarged photo view on tap/click) -->
+    <dialog id="gallery-lightbox" class="native-dialog lightbox-dialog" aria-labelledby="lightbox-title">
+        <div class="lightbox-box">
+            <button type="button" class="lightbox-close" id="lightbox-close-btn" aria-label="Cerrar imagen ampliada">&times;</button>
+            <div class="lightbox-stage">
+                <button type="button" class="lightbox-nav lightbox-prev" id="lightbox-prev-btn" aria-label="Imagen anterior">&#8249;</button>
+                <img id="lightbox-img" src="" alt="">
+                <button type="button" class="lightbox-nav lightbox-next" id="lightbox-next-btn" aria-label="Siguiente imagen">&#8250;</button>
+            </div>
+            <div class="lightbox-caption">
+                <div class="lightbox-text">
+                    <h3 id="lightbox-title"></h3>
+                    <p id="lightbox-desc"></p>
+                </div>
+                <div class="lightbox-actions">
+                    <span id="lightbox-price" class="lightbox-price-pill hidden"></span>
+                    <a id="lightbox-wa-btn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm lightbox-wa-btn hidden">Preguntar por WhatsApp</a>
                 </div>
             </div>
         </div>
